@@ -16,7 +16,8 @@ Toutes les commandes se lancent depuis `backend/inscriptions-equipes/`.
    [`sql/01_inscriptions_equipes.sql`](sql/01_inscriptions_equipes.sql) puis
    [`sql/02_double_participation_email.sql`](sql/02_double_participation_email.sql), puis
    [`sql/03_code_connexion_email.sql`](sql/03_code_connexion_email.sql) (codes de connexion par e-mail), puis
-   [`sql/04_suppression_equipe.sql`](sql/04_suppression_equipe.sql) (historique des équipes supprimées).
+   [`sql/04_suppression_equipe.sql`](sql/04_suppression_equipe.sql) (historique des équipes supprimées), puis
+   [`sql/05_webhook_upb.sql`](sql/05_webhook_upb.sql) (webhook UPB : journal des notifications, date de synchro).
    Le script est **additif** (aucune table existante n'est modifiée en dehors de colonnes ajoutées)
    et peut être relancé sans risque. Il crée aussi les buckets `ressources`, `photos-profil`, `qrcodes`.
 2. **Configuration** : un seul fichier pour les deux backends : copier `backend/.env.example`
@@ -55,8 +56,21 @@ Toutes les commandes se lancent depuis `backend/inscriptions-equipes/`.
   compléter le dossier. Avec `EMAIL_ENABLED=false` (développement), le code est écrit dans les journaux du serveur.
 - **Session** : jeton valable 90 jours (`JWT_EXPIRE_HOURS=2160`), gardé dans le navigateur : le candidat reste
   connecté en naviguant ou en revenant sur le site, jusqu'à « Se déconnecter ».
-- **API UPB** : la clé fournie a la permission _Vérification et inscription_ : chaque vérification réussie marque
-  l'étudiant inscrit au concours côté UPB. Le résultat est mis en cache 10 min pour ne l'appeler qu'une fois.
+- **API UPB** : `POST /api/partenaire/verifier` lit le dossier (sans rien modifier côté UPB ; cache 10 min).
+  À la création du compte, `POST /api/partenaire/inscrire` marque l'étudiant inscrit au concours (idempotent) et
+  le numéro de candidat attribué par l'UPB est enregistré ; un échec est journalisé sans bloquer l'inscription.
+- **Webhook UPB** (`app/routers/webhooks.py`, `app/services/synchro_upb.py`) : quand un dossier change à l'UPB
+  (nom, filière, e-mail…), l'UPB appelle `POST /api/webhooks/upb` (alias `POST /webhook`). On vérifie la
+  signature `X-UPB-Signature` (HMAC-SHA256 avec `UPB_WEBHOOK_SECRET`) et l'horodatage (± 5 min), on ignore les
+  doublons (table `upb_webhook_recu`), puis on **relit** le dossier et on met à jour `public."user"` :
+  - candidats : nom, prénoms, filière, niveau, sexe, date de naissance, e-mail, téléphone ;
+  - invités étudiants : nom, prénoms, filière, niveau, sexe (leur e-mail et leur téléphone restent ceux saisis),
+    et le nom de leur fiche `invite` ;
+  - un champ absent ou vide dans la réponse n'efface rien ; un e-mail déjà pris par un autre candidat n'est pas repris ;
+  - matricule remplacé (`ancien_matricule`) : nos lignes suivent ; dossier supprimé : le compte est conservé.
+  Réponses : `204` traité, `401` signature/horodatage invalide, `503` UPB injoignable (l'UPB réessaie).
+  **Relecture à l'affichage** (filet de sécurité) : `GET /api/espace` relit le dossier après la réponse si la
+  dernière synchro date de plus de `UPB_RELECTURE_SECONDES` (60 s).
 - **Équipes** (`app/services/regles.py`, facile à modifier) :
   - Innovation : 1 à 6 membres, **toutes les filières**, document de présentation obligatoire avant soumission.
   - Droit : **filière SJAP uniquement** ; exactement 6, au moins 2 filles, au moins un L1, un L2 et un L3.

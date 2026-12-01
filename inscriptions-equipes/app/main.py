@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .db import close_pool, open_pool
-from .routers import admin, auth, equipes, espace, invitations
+from .routers import admin, auth, equipes, espace, invitations, webhooks
 from .services.stockage import StockageErreur
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
@@ -74,7 +74,7 @@ def sante() -> dict[str, str]:
     return {"statut": "ok"}
 
 
-for r in (auth.router, espace.router, equipes.router, invitations.router, admin.router):
+for r in (auth.router, espace.router, equipes.router, invitations.router, admin.router, webhooks.router, webhooks.router_court):
     app.include_router(r)
 
 if settings.storage_backend == "local":

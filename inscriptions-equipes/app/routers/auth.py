@@ -289,7 +289,7 @@ def _inscrire(matricule: str, etu: upb_api.EtudiantUPB, hebergement: bool) -> di
         etu.date_naissance, hebergement, etu.numero_candidat,
     )
     try:
-        return _creer_ou_activer(matricule, etu, valeurs)
+        resultat = _creer_ou_activer(matricule, etu, valeurs)
     except UniqueViolation as exc:
         if exc.diag.constraint_name == "user_email_candidat_unique":
             raise erreur(status.HTTP_409_CONFLICT, MSG_EMAIL_PRIS) from None
@@ -299,6 +299,21 @@ def _inscrire(matricule: str, etu: upb_api.EtudiantUPB, hebergement: bool) -> di
         if not compte:
             raise
         return {"statut": "existant", "token": creer_jeton(compte["id"])}
+    if resultat["statut"] == "cree":
+        _inscrire_a_l_upb(matricule)
+    return resultat
+
+
+def _inscrire_a_l_upb(matricule: str) -> None:
+    """Compte créé : on le signale à l'UPB (POST /api/partenaire/inscrire, idempotent). Le numéro de candidat
+    attribué par l'UPB est conservé. Un échec n'empêche pas l'inscription chez nous (journalisé)."""
+    numero = upb_api.inscrire(matricule)
+    if numero:
+        with transaction() as conn:
+            conn.execute(
+                'update public."user" set numero_candidat = %s where upper(btrim(matricule)) = %s and participant',
+                (numero, matricule),
+            )
 
 
 def _creer_ou_activer(matricule: str, etu: upb_api.EtudiantUPB, valeurs: tuple) -> dict[str, Any]:

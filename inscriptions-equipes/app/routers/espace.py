@@ -1,20 +1,22 @@
 """Espace candidat : vue d'ensemble, profil (hébergement, photo), référentiel public."""
+import logging
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, UploadFile
 from pydantic import BaseModel
 
 from ..config import get_settings
 from ..db import all_rows, one, transaction
 from ..security import Candidat
 from ..services import equipes as eq
-from ..services import stockage
+from ..services import stockage, synchro_upb, upb_api
 from ..services.fichiers import lire_fichier
 from ..services.normalisation import initiales, matricule_valide, normaliser_matricule
 from ..services.regles import NOMS_CATEGORIES
 
 router = APIRouter(prefix="/api", tags=["Espace candidat"])
+log = logging.getLogger(__name__)
 
 TYPES_PHOTO = {"image/png", "image/jpeg", "image/webp"}
 
@@ -51,10 +53,28 @@ def referentiel() -> dict[str, Any]:
     }
 
 
+def _relire_dossier_upb(matricule: str) -> None:
+    try:
+        synchro_upb.synchroniser(matricule)
+    except upb_api.UpbIndisponible as exc:
+        log.info("Relecture UPB de %s reportée : %s", matricule, exc)  # dernière valeur connue conservée
+
+
 @router.get("/espace")
-def espace(moi: Candidat) -> dict[str, Any]:
+def espace(moi: Candidat, taches: BackgroundTasks) -> dict[str, Any]:
     """Tout ce qu'il faut pour afficher l'espace : profil, équipe, invitations, retrait éventuel."""
+    delai = get_settings().upb_relecture_secondes
     with transaction() as conn:
+        # Filet de sécurité du webhook UPB : dossier relu au plus une fois par `delai` secondes, après la
+        # réponse (l'affichage n'attend pas l'UPB ; la valeur corrigée apparaît au chargement suivant).
+        if delai > 0 and moi.get("matricule") and one(
+            conn,
+            """update public."user" set upb_synchro_le = now()
+               where id = %s and (upb_synchro_le is null or upb_synchro_le < now() - make_interval(secs => %s))
+               returning id""",
+            (moi["id"], delai),
+        ):
+            taches.add_task(_relire_dossier_upb, normaliser_matricule(moi["matricule"]))
         actives = eq.appartenances(conn, moi["id"])
         equipes = [eq.detail(conn, a["id_equipe"], moi["id"]) for a in actives]
         nb_inv = one(

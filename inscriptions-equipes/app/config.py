@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     # "mock" : étudiants fictifs, UNIQUEMENT en local (générateur dans tests/, non versionné).
     # En production : toujours "live".
     upb_api_mode: Literal["live", "mock"] = "live"
+    # Secret de signature du webhook UPB (whsec_…, remis par l'administrateur de l'API UPB)
+    upb_webhook_secret: str = ""
+    # Relecture du dossier UPB à l'ouverture de l'espace si la dernière synchro date de plus de N s
+    # (filet de sécurité si une notification du webhook est perdue ; 0 = désactivé)
+    upb_relecture_secondes: int = 60
 
     # --- E-mails Brevo ---
     brevo_api_key: str = ""

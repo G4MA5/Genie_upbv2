@@ -1,9 +1,12 @@
-"""Client de l'API « base étudiants UPB » (POST /api/partenaire/verifier).
+"""Client de l'API « base étudiants UPB » (guide d'intégration de l'Incubateur UPB).
 
-Attention : la clé fournie a la permission « Vérification et inscription » ; chaque
-appel réussi marque donc l'étudiant inscrit au concours côté UPB (idempotent).
-On met le résultat en cache quelques minutes pour éviter les appels répétés
-entre l'aperçu (« Te voilà ! ») et la création du compte.
+  * POST /api/partenaire/verifier : lit le dossier d'un matricule (ne modifie rien côté UPB) ;
+  * POST /api/partenaire/inscrire : marque l'étudiant inscrit au concours, appelé UNE fois,
+    quand le candidat a effectivement créé son compte (idempotent).
+
+Le résultat de la vérification est mis en cache quelques minutes pour éviter les appels répétés
+entre l'aperçu (« Te voilà ! ») et la création du compte. Quand un dossier change à l'UPB, le
+webhook (routers/webhooks.py) vide ce cache et relit le dossier avec relire().
 """
 import logging
 import threading
@@ -77,30 +80,70 @@ def _simule(matricule: str) -> EtudiantUPB | None:
     return etudiant_fictif(matricule)
 
 
-def _appel(matricule: str) -> EtudiantUPB | None:
+def _post(chemin: str, corps: dict, essais: int = 3, delai: float = 10) -> dict | None:
+    """Appel à l'API UPB : la réponse JSON (200), None si 400/404, sinon UpbIndisponible."""
     s = get_settings()
     if not s.upb_api_key:
         raise UpbIndisponible("UPB_API_KEY n'est pas configurée")
-    url = f"{s.upb_api_url.rstrip('/')}/api/partenaire/verifier"
+    url = f"{s.upb_api_url.rstrip('/')}{chemin}"
     headers = {"X-API-Key": s.upb_api_key, "Content-Type": "application/json"}
     derniere_erreur = "inconnue"
-    for essai in range(3):
+    for essai in range(essais):
         try:
-            r = httpx.post(url, json={"matricule": matricule}, headers=headers, timeout=10)
+            r = httpx.post(url, json=corps, headers=headers, timeout=delai)
         except httpx.HTTPError as exc:
             derniere_erreur = f"réseau : {exc.__class__.__name__}"
         else:
             if r.status_code == 200:
-                return _depuis_reponse(matricule, r.json())
+                return r.json()
             if r.status_code in (400, 404):
                 return None
             if r.status_code in (401, 403):
-                log.error("API UPB : accès refusé (%s) — vérifier la clé", r.status_code)
+                log.error("API UPB %s : accès refusé (%s) — vérifier la clé", chemin, r.status_code)
                 raise UpbIndisponible("accès refusé par l'API UPB")
             derniere_erreur = f"HTTP {r.status_code}"
-        time.sleep(2**essai)  # 1 s, 2 s, 4 s
-    log.warning("API UPB indisponible : %s", derniere_erreur)
+        if essai < essais - 1:
+            time.sleep(2**essai)  # 1 s, 2 s, 4 s
+    log.warning("API UPB %s indisponible : %s", chemin, derniere_erreur)
     raise UpbIndisponible(derniere_erreur)
+
+
+def _appel(matricule: str) -> EtudiantUPB | None:
+    payload = _post("/api/partenaire/verifier", {"matricule": matricule})
+    return _depuis_reponse(matricule, payload) if payload is not None else None
+
+
+def oublier(matricule: str) -> None:
+    """Vide le cache d'un matricule (dossier modifié à l'UPB)."""
+    with _lock:
+        _cache.pop(matricule, None)
+
+
+def relire(matricule: str) -> dict | None:
+    """Relit le dossier SANS cache (webhook, relecture à l'affichage). Réponse brute de l'API :
+    seuls les champs présents dans `data` sont autorisés pour notre intégration. None = dossier inexistant.
+    Un seul essai, délai court : l'appelant doit répondre vite (webhook : moins de 10 s)."""
+    oublier(matricule)
+    if get_settings().upb_api_mode == "mock":
+        try:
+            from tests.upb_simule import reponse_fictive  # type: ignore[import-not-found]
+        except ImportError:
+            raise UpbIndisponible("mode simulé indisponible") from None
+        return reponse_fictive(matricule)
+    return _post("/api/partenaire/verifier", {"matricule": matricule}, essais=1, delai=5)
+
+
+def inscrire(matricule: str) -> str | None:
+    """Marque l'étudiant inscrit au concours côté UPB (compte créé). Renvoie le numéro de candidat
+    attribué par l'UPB ; None si l'appel échoue (le compte reste créé, l'appel est idempotent)."""
+    if get_settings().upb_api_mode == "mock":
+        return None
+    try:
+        payload = _post("/api/partenaire/inscrire", {"matricule": matricule}, essais=2, delai=5)
+    except UpbIndisponible:
+        log.warning("Inscription UPB non confirmée pour %s (à relancer)", matricule)
+        return None
+    return ((payload or {}).get("inscription") or {}).get("numero_candidat")
 
 
 def verifier_matricule(matricule: str) -> EtudiantUPB | None:

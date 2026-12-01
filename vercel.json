@@ -19,11 +19,15 @@
   },
   "rewrites": [
     {
-      "source": "/api/(auth|referentiel|espace|moi|etudiants|equipes|invitations|admin|sante)",
+      "source": "/api/(auth|referentiel|espace|moi|etudiants|equipes|invitations|admin|sante|webhooks)",
       "destination": { "service": "equipes" }
     },
     {
-      "source": "/api/(auth|referentiel|espace|moi|etudiants|equipes|invitations|admin|sante)/(.*)",
+      "source": "/api/(auth|referentiel|espace|moi|etudiants|equipes|invitations|admin|sante|webhooks)/(.*)",
+      "destination": { "service": "equipes" }
+    },
+    {
+      "source": "/webhook",
       "destination": { "service": "equipes" }
     },
     {
