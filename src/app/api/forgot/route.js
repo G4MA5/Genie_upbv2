@@ -1,6 +1,7 @@
+import { originesAutorisees } from "../../../../lib/http.js";
 import { supabaseAdmin } from "../../../../lib/supabaseClient.js";
 
-const FRONT_ORIGINS = ["http://localhost:5173"];
+const FRONT_ORIGINS = originesAutorisees(); // variable FRONT_ORIGINS
 
 function corsHeaders(origin) {
   const headers = {
@@ -29,7 +30,7 @@ export async function POST(req) {
     }
 
     const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email, {
-      redirectTo: "", // ton front
+      redirectTo: process.env.FRONT_RESET_URL || undefined,
     });
 
     if (error) {
