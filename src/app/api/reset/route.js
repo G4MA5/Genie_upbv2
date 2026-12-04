@@ -1,6 +1,8 @@
-import { supabase } from "../../../../lib/supabaseClient.js";
+import { originesAutorisees } from "../../../../lib/http.js";
+import { getSupabaseAdmin } from "../../../../lib/supabaseServer.js";
+import { valideNouveauMotDePasse } from "../../../../lib/motDePasse.js";
 
-const FRONT_ORIGINS = ["http://localhost:5173"];
+const FRONT_ORIGINS = originesAutorisees(); // variable FRONT_ORIGINS
 
 function corsHeaders(origin) {
   const headers = { "Content-Type": "application/json" };
@@ -19,23 +21,29 @@ export async function POST(req) {
   try {
     const { access_token, new_password } = await req.json();
 
-    // ⚡ Étape 1 : connecter temporairement l’utilisateur avec son token
-    const { data: session, error: sessionError } =
-      await supabase.auth.setSession({
-        access_token,
-        refresh_token: access_token, // hack: supabase demande refresh_token mais tu n’en as pas
-      });
-
-    if (sessionError) {
+    // Le jeton du lien reçu par e-mail désigne le compte ; le mot de passe est
+    // changé par l'API d'administration, sans session partagée entre requêtes.
+    const db = getSupabaseAdmin();
+    const { data, error: erreurJeton } = await db.auth.getUser(access_token ?? "");
+    if (erreurJeton || !data?.user) {
       return new Response(
-        JSON.stringify({ status: "error", message: sessionError.message }),
+        JSON.stringify({ status: "error", message: "Ce lien n'est plus valable. Demandez-en un nouveau." }),
+        { status: 400, headers: corsHeaders(origin) }
+      );
+    }
+    try {
+      valideNouveauMotDePasse(new_password);
+    } catch (e) {
+      return new Response(
+        JSON.stringify({ status: "error", code: e.code, message: e.message }),
         { status: 400, headers: corsHeaders(origin) }
       );
     }
 
-    // ⚡ Étape 2 : updateUser marche maintenant
-    const { error } = await supabase.auth.updateUser({
+    // Choisir son mot de passe par le lien lève aussi l'obligation du provisoire.
+    const { error } = await db.auth.admin.updateUserById(data.user.id, {
       password: new_password,
+      app_metadata: { mdp_provisoire: false },
     });
 
     if (error) {

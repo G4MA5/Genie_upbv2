@@ -1,0 +1,72 @@
+name: CI backend
+
+on:
+  pull_request:
+    branches: [genie-backend]
+  push:
+    branches: [genie-backend]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API Next.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          # Valeurs factices : le build ne contacte aucune base.
+          supabase_url: http://127.0.0.1:54321
+          supabase_anon_key: factice
+          supabase_service_role_key: factice
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  equipes:
+    name: Service des equipes (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: inscriptions-equipes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: inscriptions-equipes/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Compilation et import de l'application
+        run: |
+          python -m compileall -q app
+          python -c "from app.main import app; print(len(app.routes), 'routes')"
+        env:
+          # Valeurs factices : l'import n'ouvre aucune connexion.
+          DATABASE_URL: postgresql://factice:factice@127.0.0.1:5432/factice
+          JWT_SECRET: factice-factice-factice-factice-0123456789
+
+  secrets:
+    name: Aucun fichier secret committe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if git ls-files | grep -E '(^|/)\.env(\..+)?$' | grep -v '\.env\.example$'; then
+            echo "Un fichier .env est suivi par git : retirez-le et changez les cles."
+            exit 1
+          fi

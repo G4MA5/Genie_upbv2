@@ -1,5 +1,7 @@
+import { originesAutorisees } from "../../../../lib/http.js";
 import { supabase } from "../../../../lib/supabaseClient";
-const FRONT_ORIGINS = ["http://localhost:5173"];
+import { doitChangerMotDePasse } from "../../../../lib/motDePasse.js";
+const FRONT_ORIGINS = originesAutorisees(); // variable FRONT_ORIGINS
 function corsHeaders(origin) {
   const headers = {
     "Content-Type": "application/json",
@@ -85,6 +87,7 @@ export async function POST(req) {
         user: data.user,
         profile,
         token: data.session?.access_token || null,
+        doit_changer_mdp: doitChangerMotDePasse(data.user),
       }),
       { status: 200, headers: corsHeaders(origin) }
     );
