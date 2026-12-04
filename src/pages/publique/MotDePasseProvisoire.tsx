@@ -1,0 +1,144 @@
+import React, { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { api, ApiError, jeton } from '../../services/api';
+import { deconnecter, messageBackend } from '../../services/droits';
+import logoUpb from '../../assets/images/logo_genie_upb.png';
+
+/** Premiere connexion : remplacer le mot de passe provisoire (/admin/mot-de-passe). POST /api/mot-de-passe. */
+export default function MotDePasseProvisoire() {
+  const navigate = useNavigate();
+  const [mdp, setMdp] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [voir, setVoir] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [chargement, setChargement] = useState(false);
+
+  const quitter = () => {
+    deconnecter();
+    navigate('/admin/connexion', { replace: true });
+  };
+
+  const soumettre = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErreur(null);
+    if (mdp.length < 8 || mdp.length > 72) {
+      setErreur('Le mot de passe doit contenir entre 8 et 72 caractères.');
+      return;
+    }
+    if (mdp !== confirmation) {
+      setErreur('Les deux mots de passe ne sont pas identiques.');
+      return;
+    }
+    setChargement(true);
+    try {
+      await api('/api/mot-de-passe', { method: 'POST', body: { new_password: mdp }, public: true });
+      toast.success('Mot de passe mis à jour. Reconnectez-vous.');
+      quitter();
+    } catch (err) {
+      const statut = err instanceof ApiError ? err.status : 0;
+      if (statut === 401 || (err instanceof ApiError && err.code === 'pas_de_mdp_provisoire')) {
+        toast.error(messageBackend(err));
+        quitter();
+        return;
+      }
+      setErreur(messageBackend(err));
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  if (!jeton.lire()) return <Navigate to="/admin/connexion" replace />;
+
+  const champ =
+    'w-full min-h-[50px] rounded-[14px] border-[1.5px] border-[#D6D2C8] bg-white px-3.5 pr-11 font-medium text-[16px] text-[#0E1E4A] focus:outline-none focus:border-[#2F6BF0] transition-colors';
+
+  return (
+    <div
+      style={{
+        backgroundImage:
+          'linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px)',
+        backgroundSize: '32px 32px',
+      }}
+      className="min-h-screen w-full bg-[#0E1E4A] flex flex-col justify-center items-center py-6 sm:py-12 px-0 sm:px-4 font-nunito relative overflow-x-hidden"
+    >
+      <div className="w-full max-w-[480px] min-h-screen sm:min-h-0 flex flex-col justify-between sm:justify-start bg-transparent sm:bg-[#0E1E4A] sm:border sm:border-white/10 sm:rounded-[32px] sm:shadow-[0_24px_60px_rgba(0,0,0,0.4)] overflow-hidden">
+        <div className="pt-14 sm:pt-8 pb-6 px-[22px] flex flex-col gap-4 text-white flex-1 sm:flex-none justify-center">
+          <Link to="/" className="inline-block self-start">
+            <img src={logoUpb} alt="GÉNIE UPB" className="h-[44px] sm:h-[50px] w-auto object-contain" />
+          </Link>
+          <h1 className="m-0 font-extrabold text-[36px] sm:text-[44px] leading-[0.98] tracking-[-0.025em]">
+            Nouveau <span className="text-[#E8742A]">mot de passe.</span>
+          </h1>
+          <span className="font-normal text-[16px] text-[#C9D1E8]">
+            Remplacez votre mot de passe provisoire pour accéder à votre espace.
+          </span>
+        </div>
+
+        <div className="bg-[#F6F8FC] rounded-t-[28px] sm:rounded-[28px] p-[24px_18px_28px] sm:p-7 flex flex-col gap-[14px]">
+          {erreur && (
+            <div className="p-[12px_14px] rounded-[14px] bg-[#FBE6E3] text-[#B4281F] font-semibold text-[15px] leading-[1.4]">
+              {erreur}
+            </div>
+          )}
+
+          <form onSubmit={soumettre} className="flex flex-col gap-[14px]">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-semibold text-[15px] text-[#0E1E4A]">Nouveau mot de passe</span>
+              <div className="relative flex items-center">
+                <input
+                  type={voir ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={mdp}
+                  onChange={(e) => setMdp(e.target.value)}
+                  placeholder="8 caractères minimum"
+                  className={champ}
+                />
+                <button
+                  type="button"
+                  onClick={() => setVoir(!voir)}
+                  aria-label={voir ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  className="absolute right-3.5 text-slate-400 hover:text-[#0E1E4A] transition-colors"
+                >
+                  {voir ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-semibold text-[15px] text-[#0E1E4A]">Confirmer le mot de passe</span>
+              <input
+                type={voir ? 'text' : 'password'}
+                required
+                value={confirmation}
+                autoComplete="new-password"
+                onChange={(e) => setConfirmation(e.target.value)}
+                placeholder="••••••••"
+                className={champ}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={chargement}
+              data-shine="1"
+              className="min-h-[54px] rounded-full bg-[#0E1E4A] hover:bg-[#1B2D63] text-white font-extrabold text-[17px] flex items-center justify-center active:scale-98 transition-all shadow-sm disabled:opacity-50"
+            >
+              {chargement ? 'Enregistrement...' : 'Enregistrer'}
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={quitter}
+            className="self-center font-bold text-[15px] text-[#0E1E4A] underline hover:text-[#2F6BF0] transition-colors cursor-pointer"
+          >
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
+      "destination": "/admin/connexion",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/webhook", "destination": "https://genie-upb-edition3.vercel.app/api/webhooks/upb" },
     { "source": "/(.*)", "destination": "/index.html" }

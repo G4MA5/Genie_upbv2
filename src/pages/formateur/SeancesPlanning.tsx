@@ -1,36 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import logoUpb from '../../assets/images/logo_genie_upb.webp';
-
-interface SessionItem {
-  id: string;
-  d: string;
-  h: string;
-  t: string;
-  m: string;
-  now: boolean;
-  bg: string;
-  fg: string;
-  sub: string;
-}
+import { useProfil } from '../../services/donneesAdmin';
 
 /**
- * ============================================================================
- * SÉANCES FORMATEUR (ÉCRANS F1 & F1a DU PROTOTYPE)
- * ============================================================================
- * F1 Séances :
- *   - En-tête officiel avec Logo GÉNIE UPB + Badge "Formatrice · Innovation" (#E8742A)
- *   - "Bonjour, Mme Konan"
- *   - Liste des séances avec carte active sombre #0E1E4A & bouton orange "Prendre les présences"
- * F1a Calendrier :
- *   - Bouton retour rond "←"
- *   - "Janvier 2027" + sélecteur de mois "‹ ›"
- *   - Grille 7 colonnes (L M M J V S D) avec indicateurs orange #E8742A
- *   - Détail de la séance sélectionnée avec bordure orange gauche
- * ============================================================================
+ * Séances et calendrier du formateur.
+ * Aucune route de formation n'existe encore : le planning est annoncé comme indisponible.
  */
 export default function SeancesPlanning() {
   const navigate = useNavigate();
+  const profil = useProfil();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Mode d'affichage : 'seances' (F1) ou 'calendrier' (F1a)
@@ -53,46 +32,12 @@ export default function SeancesPlanning() {
     }
   };
 
-  // 1. Données authentiques des séances F1
-  const fSessions: SessionItem[] = [
-    {
-      id: 's1',
-      d: 'Auj.',
-      h: '09:00',
-      t: 'Prototypage rapide et maquettes',
-      m: 'Fablab, bât. C · 18 inscrits',
-      now: true,
-      bg: '#0E1E4A',
-      fg: '#ffffff',
-      sub: '#C9D1E8',
-    },
-    {
-      id: 's2',
-      d: 'Mar. 12',
-      h: '14:00',
-      t: 'Préparer sa démo',
-      m: 'Salle 12 · 18 inscrits',
-      now: false,
-      bg: '#ffffff',
-      fg: '#0E1E4A',
-      sub: '#6A7189',
-    },
-    {
-      id: 's3',
-      d: 'Jeu. 14',
-      h: '17:00',
-      t: 'Pitch blanc',
-      m: 'À distance · 18 inscrits',
-      now: false,
-      bg: '#ffffff',
-      fg: '#0E1E4A',
-      sub: '#6A7189',
-    },
-  ];
-
-  // 2. Données authentiques du calendrier Janvier 2027 (F1a)
+  // Calendrier : aucun jour de séance connu pour le moment
   const [selectedDay, setSelectedDay] = useState<number>(7);
-  const trainingDays = [4, 7, 9, 11, 12, 14, 16, 18, 20, 23];
+  const trainingDays: number[] = [];
+  const dateChoisie = new Date(2027, 0, selectedDay)
+    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+    .toLocaleUpperCase('fr');
 
   // 4 cases vides initiales (janvier 2027 démarre un vendredi)
   const emptyDays = [null, null, null, null];
@@ -130,7 +75,7 @@ export default function SeancesPlanning() {
             ================================================================== */}
         {view === 'seances' && (
           <div className="flex flex-col gap-4">
-            {/* Ligne haute : Logo GÉNIE UPB + Badge Formatrice Innovation */}
+            {/* Ligne haute : Logo GÉNIE UPB + Badge Formateur */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <img
                 src={logoUpb}
@@ -170,12 +115,12 @@ export default function SeancesPlanning() {
                     boxShadow: '0 2px 8px rgba(0,0,0,.04)',
                   }}
                 >
-                  Formatrice · Innovation
+                  Formateur
                 </span>
               </div>
             </div>
 
-            {/* Titre Bonjour, Mme Konan */}
+            {/* Titre de bienvenue */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
               <span
                 style={{
@@ -193,102 +138,52 @@ export default function SeancesPlanning() {
                   letterSpacing: '-.02em',
                 }}
               >
-                Mme Konan
+                {profil.nom}
               </h1>
             </div>
 
-            {/* Liste des cartes Séances du prototype */}
+            {/* Carte des séances : état d'attente */}
             <div className="flex flex-col gap-3.5 md:gap-5 mt-1">
-              {fSessions.map((s) => (
-                <div
-                  key={s.id}
+              <div
+                style={{
+                  background: '#0E1E4A',
+                  color: '#ffffff',
+                  borderRadius: '22px',
+                  boxShadow: '0 12px 30px rgba(14,30,74,.18)',
+                }}
+                className="p-4 md:p-6 flex flex-col gap-2.5 md:gap-3.5 transition-shadow"
+              >
+                <span style={{ font: "800 20px/1.15 'Nunito', sans-serif" }} className="md:text-[22px]">
+                  Séances de formation
+                </span>
+                <span style={{ font: "500 14px 'Nunito', sans-serif", color: '#C9D1E8' }} className="md:text-[15px]">
+                  Le planning des séances n'est pas encore disponible.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/formateur/seances/scan-qr')}
                   style={{
-                    background: s.bg,
-                    color: s.fg,
-                    borderRadius: '22px',
-                    boxShadow: s.now
-                      ? '0 12px 30px rgba(14,30,74,.18)'
-                      : '0 4px 16px rgba(14,30,74,.04)',
+                    minHeight: '50px',
+                    borderRadius: '14px',
+                    border: '3px solid #fff',
+                    background: 'linear-gradient(180deg, #FF9A3D, #E8621A)',
+                    color: '#fff',
+                    boxShadow: '0 10px 22px rgba(232,98,26,.35)',
+                    font: "800 16px 'Nunito', sans-serif",
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    marginTop: '4px',
+                    cursor: 'pointer',
+                    outline: 'none',
+                    transition: 'transform .15s, box-shadow .15s',
                   }}
-                  className="p-4 md:p-6 flex flex-col gap-2.5 md:gap-3.5 transition-shadow"
+                  className="hover:scale-[1.01] active:scale-[0.99]"
                 >
-                  {/* Date et Heure en monospace */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      font: "700 13px 'JetBrains Mono', monospace",
-                      color: s.sub,
-                    }}
-                  >
-                    <span>
-                      {s.d} · {s.h}
-                    </span>
-                    {s.now && (
-                      <span
-                        style={{
-                          background: 'rgba(255,255,255,.15)',
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          fontSize: '11px',
-                          color: '#fff',
-                        }}
-                      >
-                        En cours
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Titre de la séance */}
-                  <span
-                    style={{
-                      font: "800 20px/1.15 'Nunito', sans-serif",
-                    }}
-                    className="md:text-[22px]"
-                  >
-                    {s.t}
-                  </span>
-
-                  {/* Lieu & Inscrits */}
-                  <span
-                    style={{
-                      font: "500 14px 'Nunito', sans-serif",
-                      color: s.sub,
-                    }}
-                    className="md:text-[15px]"
-                  >
-                    {s.m}
-                  </span>
-
-                  {/* Bouton d'action orange authentique Prendre les présences (si en cours) */}
-                  {s.now && (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/formateur/seances/scan-qr')}
-                      style={{
-                        minHeight: '50px',
-                        borderRadius: '14px',
-                        border: '3px solid #fff',
-                        background: 'linear-gradient(180deg, #FF9A3D, #E8621A)',
-                        color: '#fff',
-                        boxShadow: '0 10px 22px rgba(232,98,26,.35)',
-                        font: "800 16px 'Nunito', sans-serif",
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '8px',
-                        marginTop: '4px',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        transition: 'transform .15s, box-shadow .15s',
-                      }}
-                      className="hover:scale-[1.01] active:scale-[0.99]"
-                    >
-                      <span>Prendre les présences</span>
-                    </button>
-                  )}
-                </div>
-              ))}
+                  <span>Prendre les présences</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -332,7 +227,7 @@ export default function SeancesPlanning() {
                   color: '#E8742A',
                 }}
               >
-                Formatrice · Innovation
+                Formateur
               </span>
             </div>
 
@@ -452,7 +347,7 @@ export default function SeancesPlanning() {
                 marginTop: '6px',
               }}
             >
-              {selectedDay === 7 ? 'JEUDI 7 JANVIER' : `JOURNÉE DU ${selectedDay} JANVIER`}
+              {dateChoisie}
             </span>
 
             <div
@@ -475,13 +370,7 @@ export default function SeancesPlanning() {
                 }}
                 className="md:text-[20px]"
               >
-                {selectedDay === 7
-                  ? 'Prototypage rapide et maquettes'
-                  : selectedDay === 12
-                  ? 'Préparer sa démo'
-                  : selectedDay === 14
-                  ? 'Pitch blanc'
-                  : 'Session de mentorat technique'}
+                Aucune séance affichée
               </span>
 
               <span
@@ -490,7 +379,7 @@ export default function SeancesPlanning() {
                   color: '#6A7189',
                 }}
               >
-                09:00 – 12:00 · Fablab, bât. C · 18 inscrits
+                Le planning des séances n'est pas encore disponible.
               </span>
 
               <button

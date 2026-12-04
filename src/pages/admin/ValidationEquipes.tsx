@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Search,
@@ -14,110 +14,55 @@ import {
   Check,
 } from "lucide-react";
 
+import { PageLoader } from "../../components/ui/PageLoader";
+import { Erreur } from "../../components/ui/EtatRequete";
+import { messageBackend } from "../../services/droits";
+import { estIncompleteAvecPlaces, EtatEquipe } from "../../services/suivi";
+import {
+  chefDe,
+  dateCourte,
+  DECISION_INDISPONIBLE,
+  libelleCategorie,
+  useSuivi,
+} from "../../services/donneesAdmin";
+
 // TYPES
 
 type Statut =
   | "En attente de validation"
   | "Validée"
-  | "Dossier incomplet"
+  | "Brouillon"
   | "Rejetée";
-
-type Categorie =
-  | "Technologie"
-  | "Innovation"
-  | "Économie"
-  | "Droit";
 
 interface Equipe {
   id: number;
   nom: string;
-  categorie: Categorie;
+  categorie: string;
   filiere: string;
   chef: string;
   membres: number;
-  minimum: number;
+  minimum: number | null;
   date: string;
   statut: Statut;
-  motifRejet?: string;
+  incompleteAvecPlaces: boolean;
 }
 
-// DONNÉES TEMPORAIRES
-
-const equipesInitiales: Equipe[] = [
-  {
-    id: 1,
-    nom: "Les Bâtisseurs",
-    categorie: "Innovation",
-    filiere: "MIAGE",
-    chef: "Aya Kouassi",
-    membres: 3,
-    minimum: 4,
-    date: "02/12/2026",
-    statut: "Dossier incomplet",
-  },
-  {
-    id: 2,
-    nom: "Tech Vision",
-    categorie: "Technologie",
-    filiere: "RIT",
-    chef: "Jean Koffi",
-    membres: 4,
-    minimum: 4,
-    date: "03/12/2026",
-    statut: "En attente de validation",
-  },
-  {
-    id: 3,
-    nom: "Eco Leaders",
-    categorie: "Économie",
-    filiere: "MIAGE",
-    chef: "Marie Konan",
-    membres: 4,
-    minimum: 4,
-    date: "03/12/2026",
-    statut: "Validée",
-  },
-  {
-    id: 4,
-    nom: "Justice Plus",
-    categorie: "Droit",
-    filiere: "Droit",
-    chef: "Paul Yao",
-    membres: 4,
-    minimum: 4,
-    date: "04/12/2026",
-    statut: "En attente de validation",
-  },
-  {
-    id: 5,
-    nom: "Digital Future",
-    categorie: "Innovation",
-    filiere: "ASSRI",
-    chef: "Eric N'Dri",
-    membres: 4,
-    minimum: 4,
-    date: "04/12/2026",
-    statut: "En attente de validation",
-  },
-];
+const statutParEtat: Record<EtatEquipe, Statut> = {
+  brouillon: "Brouillon",
+  soumise: "En attente de validation",
+  validee: "Validée",
+  refusee: "Rejetée",
+};
 
 const filtresStatut = [
   "Toutes",
   "En attente de validation",
   "Validée",
-  "Dossier incomplet",
+  "Brouillon",
   "Rejetée",
 ] as const;
 
 type FiltreStatut = (typeof filtresStatut)[number];
-
-const categories: Array<"Toutes" | Categorie> = [
-  "Toutes",
-  "Technologie",
-  "Innovation",
-  "Économie",
-  "Droit",
-];
 
 // STYLES DES STATUTS
 
@@ -126,13 +71,13 @@ const statutStyles: Record<Statut, string> = {
     "bg-orange-50 text-orange-700 border-orange-200",
   "Validée":
     "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "Dossier incomplet":
+  "Brouillon":
     "bg-yellow-50 text-yellow-700 border-yellow-200",
   "Rejetée":
     "bg-red-50 text-red-700 border-red-200",
 };
 
-const categorieStyles: Record<Categorie, string> = {
+const categorieStyles: Record<string, string> = {
   Technologie: "bg-orange-50 text-orange-600",
   Innovation: "bg-purple-50 text-purple-700",
   Économie: "bg-green-50 text-green-700",
@@ -142,13 +87,32 @@ const categorieStyles: Record<Categorie, string> = {
 // COMPOSANT
 
 export default function ValidationEquipes() {
-  const [equipes, setEquipes] =
-    useState<Equipe[]>(equipesInitiales);
+  const suivi = useSuivi();
+
+  const equipes: Equipe[] = suivi.equipes.map((e) => {
+    const chef = chefDe(e);
+    return {
+      id: e.id,
+      nom: e.nom,
+      categorie: libelleCategorie(e.categorie.titre),
+      filiere: chef?.filiere ?? "Non renseignée",
+      chef: chef ? `${chef.prenom} ${chef.nom}` : "Non renseigné",
+      membres: e.nombre_membres,
+      minimum: e.min_membres,
+      date: dateCourte(e.soumise_le) || "Non soumise",
+      statut: statutParEtat[e.etat],
+      incompleteAvecPlaces: estIncompleteAvecPlaces(e),
+    };
+  });
+
+  const compteurs = suivi.donnees?.categories ?? [];
+  const conditionsConnues = suivi.donnees?.conditions_disponibles === true;
+  const categories = ["Toutes", ...compteurs.map((c) => libelleCategorie(c.titre))];
 
   const [recherche, setRecherche] = useState("");
   const [statut, setStatut] = useState<FiltreStatut>("Toutes");
-  const [categorie, setCategorie] =
-    useState<"Toutes" | Categorie>("Toutes");
+  const [categorie, setCategorie] = useState("Toutes");
+  const [placesLibres, setPlacesLibres] = useState(false);
 
   const [equipeARejeter, setEquipeARejeter] =
     useState<Equipe | null>(null);
@@ -168,80 +132,51 @@ export default function ValidationEquipes() {
     (e) => e.statut === "Validée"
   ).length;
 
-  const incompletes = equipes.filter(
-    (e) => e.statut === "Dossier incomplet"
+  const brouillons = equipes.filter(
+    (e) => e.statut === "Brouillon"
   ).length;
 
   // FILTRAGE
 
-  const equipesFiltrees = useMemo(() => {
-    return equipes.filter((equipe) => {
-      const rechercheOK =
-        `${equipe.nom} ${equipe.chef} ${equipe.filiere}`
-          .toLocaleLowerCase("fr")
-          .includes(recherche.toLocaleLowerCase("fr"));
+  const equipesFiltrees = equipes.filter((equipe) => {
+    const rechercheOK =
+      `${equipe.nom} ${equipe.chef} ${equipe.filiere}`
+        .toLocaleLowerCase("fr")
+        .includes(recherche.toLocaleLowerCase("fr")) ||
+      suivi.equipes
+        .find((e) => e.id === equipe.id)!
+        .membres.some((m) =>
+          `${m.prenom} ${m.nom} ${m.matricule ?? ""}`
+            .toLocaleLowerCase("fr")
+            .includes(recherche.toLocaleLowerCase("fr"))
+        );
 
-      const statutOK =
-        statut === "Toutes" || equipe.statut === statut;
+    const statutOK =
+      statut === "Toutes" || equipe.statut === statut;
 
-      const categorieOK =
-        categorie === "Toutes" ||
-        equipe.categorie === categorie;
+    const categorieOK =
+      categorie === "Toutes" ||
+      equipe.categorie === categorie;
 
-      return rechercheOK && statutOK && categorieOK;
-    });
-  }, [equipes, recherche, statut, categorie]);
+    const placesOK =
+      !(placesLibres && conditionsConnues) || equipe.incompleteAvecPlaces;
 
-  // VALIDATION
+    return rechercheOK && statutOK && categorieOK && placesOK;
+  });
 
-  function validerEquipe(id: number) {
-    const equipe = equipes.find((e) => e.id === id);
+  // VALIDATION ET REJET : pas encore disponibles depuis le site
 
-    if (!equipe) return;
-
-    if (equipe.membres < equipe.minimum) {
-      setMessage(
-        `L'équipe "${equipe.nom}" ne possède pas le nombre minimum de membres.`
-      );
-      return;
-    }
-
-    setEquipes((precedentes) =>
-      precedentes.map((equipe) =>
-        equipe.id === id
-          ? {
-              ...equipe,
-              statut: "Validée",
-              motifRejet: undefined,
-            }
-          : equipe
-      )
-    );
-
-    setMessage("Équipe validée localement.");
+  function validerEquipe() {
+    setMessage(DECISION_INDISPONIBLE);
   }
-
-  // REJET
 
   function rejeterEquipe() {
-    if (!equipeARejeter || !motif.trim()) return;
-
-    setEquipes((precedentes) =>
-      precedentes.map((equipe) =>
-        equipe.id === equipeARejeter.id
-          ? {
-              ...equipe,
-              statut: "Rejetée",
-              motifRejet: motif.trim(),
-            }
-          : equipe
-      )
-    );
-
     setEquipeARejeter(null);
     setMotif("");
-    setMessage("Candidature rejetée localement.");
+    setMessage(DECISION_INDISPONIBLE);
   }
+
+  if (suivi.chargement) return <PageLoader />;
 
   return (
     <div className="mx-auto w-full max-w-[1550px] space-y-6 p-4 sm:p-7 lg:p-9">
@@ -262,6 +197,10 @@ export default function ValidationEquipes() {
           validations des équipes du concours.
         </p>
       </div>
+
+      {suivi.erreur ? (
+        <Erreur message={messageBackend(suivi.erreur)} onRetry={suivi.recharger} />
+      ) : null}
 
       {/* STATISTIQUES */}
 
@@ -287,8 +226,8 @@ export default function ValidationEquipes() {
             color: "text-emerald-600",
           },
           {
-            label: "Dossiers incomplets",
-            valeur: incompletes,
+            label: "Brouillons",
+            valeur: brouillons,
             icon: AlertCircle,
             color: "text-yellow-600",
           },
@@ -316,6 +255,31 @@ export default function ValidationEquipes() {
           );
         })}
       </div>
+
+      {/* COMPTEURS PAR CATÉGORIE */}
+
+      {compteurs.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {compteurs.map((c) => (
+            <div
+              key={c.id}
+              className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5"
+            >
+              <span
+                className={`rounded-lg px-3 py-2 text-xs font-extrabold ${categorieStyles[libelleCategorie(c.titre)] ?? "bg-blue-50 text-blue-700"}`}
+              >
+                {libelleCategorie(c.titre)}
+              </span>
+              <p className="mt-4 font-mono text-3xl font-extrabold text-[#0A1430]">
+                {c.total}
+              </p>
+              <p className="mt-1 text-xs font-bold text-slate-500">
+                {c.soumise} en attente · {c.validee} validées · {c.brouillon} brouillons · {c.refusee} rejetées
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* RECHERCHE ET FILTRES */}
 
@@ -365,9 +329,7 @@ export default function ValidationEquipes() {
             <select
               value={categorie}
               onChange={(e) =>
-                setCategorie(
-                  e.target.value as "Toutes" | Categorie
-                )
+                setCategorie(e.target.value)
               }
               className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold outline-none focus:border-[#2F6BF0]"
             >
@@ -407,7 +369,31 @@ export default function ValidationEquipes() {
               {filtre}
             </button>
           ))}
+
+          {conditionsConnues && (
+            <button
+              type="button"
+              onClick={() => setPlacesLibres(!placesLibres)}
+              aria-pressed={placesLibres}
+              className={`
+                rounded-full px-4 py-2 text-xs font-extrabold
+                transition-colors
+                ${
+                  placesLibres
+                    ? "bg-[#0A1430] text-white"
+                    : "bg-[#F6F7FA] text-slate-600 hover:bg-blue-50"
+                }
+              `}
+            >
+              Incomplètes avec places libres
+            </button>
+          )}
         </div>
+        {suivi.donnees && !conditionsConnues && (
+          <p className="mt-4 text-xs font-bold text-yellow-700">
+            Conditions momentanément indisponibles
+          </p>
+        )}
       </section>
 
       {/* NOTIFICATION LOCALE */}
@@ -483,7 +469,7 @@ export default function ValidationEquipes() {
 
                   <td className="px-4 py-5">
                     <span
-                      className={`rounded-lg px-3 py-2 text-xs font-extrabold ${categorieStyles[equipe.categorie]}`}
+                      className={`rounded-lg px-3 py-2 text-xs font-extrabold ${categorieStyles[equipe.categorie] ?? "bg-blue-50 text-blue-700"}`}
                     >
                       {equipe.categorie}
                     </span>
@@ -498,7 +484,7 @@ export default function ValidationEquipes() {
                   </td>
 
                   <td className="px-4 py-5 font-mono text-sm font-bold">
-                    {equipe.membres}/{equipe.minimum}
+                    {equipe.membres}/{equipe.minimum ?? "?"}
                   </td>
 
                   <td className="px-4 py-5 font-mono text-xs text-slate-500">
@@ -520,9 +506,7 @@ export default function ValidationEquipes() {
                         equipe.statut !== "Rejetée" && (
                           <button
                             type="button"
-                            onClick={() =>
-                              validerEquipe(equipe.id)
-                            }
+                            onClick={validerEquipe}
                             className="rounded-lg bg-emerald-500 p-2 text-white hover:bg-emerald-600"
                             title="Valider"
                             aria-label={`Valider ${equipe.nom}`}
@@ -583,13 +567,13 @@ export default function ValidationEquipes() {
                 </div>
 
                 <span className="font-mono text-sm font-black text-[#2F6BF0]">
-                  {equipe.membres}/{equipe.minimum}
+                  {equipe.membres}/{equipe.minimum ?? "?"}
                 </span>
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
                 <span
-                  className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${categorieStyles[equipe.categorie]}`}
+                  className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${categorieStyles[equipe.categorie] ?? "bg-blue-50 text-blue-700"}`}
                 >
                   {equipe.categorie}
                 </span>
@@ -602,7 +586,7 @@ export default function ValidationEquipes() {
               </div>
 
               <p className="mt-3 font-mono text-xs text-slate-400">
-                Soumise le {equipe.date}
+                {equipe.date === "Non soumise" ? equipe.date : `Soumise le ${equipe.date}`}
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2">
@@ -610,9 +594,7 @@ export default function ValidationEquipes() {
                   equipe.statut !== "Rejetée" && (
                     <button
                       type="button"
-                      onClick={() =>
-                        validerEquipe(equipe.id)
-                      }
+                      onClick={validerEquipe}
                       className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-white"
                     >
                       <Check size={16} />
@@ -744,8 +726,8 @@ export default function ValidationEquipes() {
             </div>
 
             <p className="mt-4 text-xs text-slate-400">
-              Simulation locale : aucune notification
-              n'est envoyée au candidat.
+              La validation et le refus ne sont pas encore
+              disponibles : rien ne sera enregistré.
             </p>
           </div>
         </div>

@@ -1,16 +1,17 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Settings, ShieldCheck, Key, Calendar, Save, CheckCircle2, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { PAS_DISPONIBLE, useReferentiel } from '../../services/donneesAdmin';
 
 export default function ParametresTournoi() {
-  const [inscriptionsOpen, setInscriptionsOpen] = useState<boolean>(true);
-  const [deadline, setDeadline] = useState<string>('2026-12-18');
-  const [minAttendance, setMinAttendance] = useState<number>(80);
-  const [juryPin, setJuryPin] = useState<string>('UPB-JURY-2027');
+  // Lecture seule : l'etat des inscriptions et la cloture viennent du service des inscriptions.
+  const referentiel = useReferentiel().donnees;
+  const inscriptionsOpen = referentiel?.inscriptions_ouvertes ?? null;
+  const deadline = referentiel?.inscriptions_cloture?.slice(0, 10) ?? '';
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success('Paramètres du tournoi mis à jour avec succès !');
+    toast.error("La modification des paramètres n'est pas encore disponible.");
   };
 
   return (
@@ -46,14 +47,14 @@ export default function ParametresTournoi() {
 
             <button
               type="button"
-              onClick={() => setInscriptionsOpen(!inscriptionsOpen)}
+              onClick={() => toast.error("La modification des paramètres n'est pas encore disponible.")}
               className={`min-h-[42px] px-5 rounded-full font-black text-xs transition-all cursor-pointer ${
                 inscriptionsOpen
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-red-600 text-white'
               }`}
             >
-              {inscriptionsOpen ? 'Inscriptions Ouvertes' : 'Inscriptions Closes'}
+              {inscriptionsOpen === null ? 'Pas encore disponible' : inscriptionsOpen ? 'Inscriptions Ouvertes' : 'Inscriptions Closes'}
             </button>
           </div>
 
@@ -62,7 +63,7 @@ export default function ParametresTournoi() {
             <input
               type="date"
               value={deadline}
-              onChange={e => setDeadline(e.target.value)}
+              readOnly
               className="min-h-[46px] px-4 rounded-xl border border-slate-300 font-mono text-sm text-[#0E1E4A] bg-white max-w-xs focus:outline-none"
             />
           </label>
@@ -75,28 +76,9 @@ export default function ParametresTournoi() {
             <span>Critères d'Éligibilité au Grand Jury</span>
           </h3>
 
-          <label className="flex flex-col gap-2">
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-sm text-[#0E1E4A]">
-                Seuil minimum d'assiduité requis
-              </span>
-              <span className="font-black text-base text-[#17744B] font-mono">
-                {minAttendance} %
-              </span>
-            </div>
-            <input
-              type="range"
-              min={50}
-              max={100}
-              step={5}
-              value={minAttendance}
-              onChange={e => setMinAttendance(Number(e.target.value))}
-              className="w-full accent-[#0E1E4A] cursor-pointer"
-            />
-            <span className="text-xs text-slate-400">
-              Les équipes dont l'assiduité est inférieure à ce seuil seront déclarées inéligibles pour la soutenance finale.
-            </span>
-          </label>
+          <p className="text-sm text-slate-500">
+            Seuil minimum d'assiduité requis : {PAS_DISPONIBLE.toLowerCase()}
+          </p>
         </div>
 
         {/* Codes d'accès Jury & Sécurité */}
@@ -106,15 +88,9 @@ export default function ParametresTournoi() {
             <span>Sécurité & Accès PCO / Jurys</span>
           </h3>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="font-bold text-xs text-[#0E1E4A]">Code d'invitation jury</span>
-            <input
-              type="text"
-              value={juryPin}
-              onChange={e => setJuryPin(e.target.value)}
-              className="min-h-[46px] px-4 rounded-xl border border-slate-300 font-mono text-sm text-[#0E1E4A] bg-white max-w-sm focus:outline-none"
-            />
-          </label>
+          <p className="text-sm text-slate-500">
+            Code d'invitation jury : {PAS_DISPONIBLE.toLowerCase()}
+          </p>
         </div>
 
         {/* Bouton de sauvegarde */}

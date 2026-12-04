@@ -1,0 +1,50 @@
+name: CI frontend
+
+on:
+  pull_request:
+    branches: [genie-frontend]
+  push:
+    branches: [genie-frontend]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verification des types et build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Aucune cle d'administration dans le site construit
+        run: |
+          if grep -rlE 'service_role|sb_secret_|ADMIN_API_KEY|X-Admin-Key|BREVO_API_KEY|JWT_SECRET' dist; then
+            echo "Le site construit contient la trace d'un secret."
+            exit 1
+          fi
+
+  secrets:
+    name: Aucun fichier secret committe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if git ls-files | grep -E '(^|/)\.env(\..+)?$' | grep -v '\.env\.example$'; then
+            echo "Un fichier .env est suivi par git : retirez-le et changez les cles."
+            exit 1
+          fi

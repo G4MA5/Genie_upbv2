@@ -2,68 +2,22 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 
-interface ScannedItem {
-  i: string;
-  n: string;
-  t: string;
-  h: string;
-  bg: string;
-}
-
 /**
- * ============================================================================
- * ÉCRAN F1b : PRÉSENCE PAR SCAN QR CODE
- * ============================================================================
- * 100% fidèle au prototype scripts/proto_real.html L608915-609100 :
- * - Viseur scanner 220x220px avec bordure #E8B33D et masque sombre
- * - Bouton fermer rond "×" et bouton torche "⚡"
- * - Feuille de présence #F6F8FC avec coins supérieurs arrondis 28px
- * - Bannière verte de confirmation "Aya Kouassi · Présence enregistrée · Les Bâtisseurs"
- * - Champ de saisie manuelle fallback "N° de badge (si le scan échoue)" + bouton "OK"
- * - Compteur "Présents 12 / 18"
- * - Liste des 4 émargements récents avec avatars colorés
- * ============================================================================
+ * Présence par scan QR (F1b).
+ * Aucune route d'émargement n'existe encore : rien n'est enregistré depuis cet écran.
  */
 export default function EmargementScan() {
   const navigate = useNavigate();
-  const [torch, setTorch] = useState<boolean>(false);
   const [badgeInput, setBadgeInput] = useState<string>('');
-
-  const [attendees, setAttendees] = useState<ScannedItem[]>([
-    { i: 'AK', n: 'Aya Kouassi', t: 'Les Bâtisseurs', h: '08:58', bg: '#E8742A' },
-    { i: 'MD', n: 'Moussa Diabaté', t: 'Les Bâtisseurs', h: '08:57', bg: '#2F6BF0' },
-    { i: 'IO', n: 'Ines Ouattara', t: 'Kora Project', h: '08:55', bg: '#17744B' },
-    { i: 'PB', n: 'Paul Brou', t: 'Abidjan Makers', h: '08:52', bg: '#8E44AD' },
-  ]);
-
-  const [lastScanned, setLastScanned] = useState<{ n: string; t: string }>({
-    n: 'Aya Kouassi',
-    t: 'Les Bâtisseurs',
-  });
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!badgeInput.trim()) return;
-
-    const initials = badgeInput.trim().slice(0, 2).toUpperCase();
-    const newItem: ScannedItem = {
-      i: initials,
-      n: `Participant (${badgeInput.trim().toUpperCase()})`,
-      t: 'Équipe Innovation',
-      h: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      bg: '#2F6BF0',
-    };
-
-    setAttendees((prev) => [newItem, ...prev]);
-    setLastScanned({ n: newItem.n, t: newItem.t });
-    setBadgeInput('');
-    toast.success('Badge émargé avec succès !');
+    toast.error("L'émargement n'est pas encore disponible : rien n'a été enregistré.");
   };
 
   const toggleTorch = () => {
-    const next = !torch;
-    setTorch(next);
-    toast(next ? '⚡ Lampe torche activée' : 'Lampe torche éteinte');
+    toast("La caméra n'est pas encore disponible.");
   };
 
   return (
@@ -142,7 +96,7 @@ export default function EmargementScan() {
                 letterSpacing: '.01em',
               }}
             >
-              Prototypage rapide · 09:00
+              Émargement
             </span>
 
             <button
@@ -152,8 +106,8 @@ export default function EmargementScan() {
                 width: '44px',
                 height: '44px',
                 borderRadius: '50%',
-                background: torch ? '#FFD043' : 'rgba(255,255,255,.15)',
-                color: torch ? '#0A1430' : '#fff',
+                background: 'rgba(255,255,255,.15)',
+                color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -197,7 +151,7 @@ export default function EmargementScan() {
               padding: '0 20px',
             }}
           >
-            Placez le QR code du badge dans le cadre
+            Le scan par caméra n'est pas encore disponible
           </span>
         </div>
 
@@ -217,7 +171,7 @@ export default function EmargementScan() {
             gap: '12px',
           }}
         >
-          {/* Bannière de confirmation de scan verte #DFF2E7 */}
+          {/* Bannière d'état */}
           <div
             style={{
               display: 'flex',
@@ -225,8 +179,8 @@ export default function EmargementScan() {
               alignItems: 'center',
               padding: '12px 14px',
               borderRadius: '16px',
-              background: '#DFF2E7',
-              color: '#17744B',
+              background: '#E9ECF5',
+              color: '#0A1430',
             }}
           >
             <span
@@ -234,7 +188,7 @@ export default function EmargementScan() {
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
-                background: '#17744B',
+                background: '#2F6BF0',
                 color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
@@ -243,7 +197,7 @@ export default function EmargementScan() {
                 flex: 'none',
               }}
             >
-              ✓
+              i
             </span>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <span
@@ -251,14 +205,14 @@ export default function EmargementScan() {
                   font: "800 16px 'Nunito', sans-serif",
                 }}
               >
-                {lastScanned.n}
+                Pas encore disponible
               </span>
               <span
                 style={{
                   font: "500 13px 'Nunito', sans-serif",
                 }}
               >
-                Présence enregistrée · {lastScanned.t}
+                L'émargement n'enregistre aucune présence pour le moment.
               </span>
             </div>
           </div>
@@ -303,7 +257,7 @@ export default function EmargementScan() {
             </button>
           </form>
 
-          {/* Ligne compteur Présents 12 / 18 */}
+          {/* Ligne compteur des présents */}
           <div
             style={{
               display: 'flex',
@@ -326,68 +280,14 @@ export default function EmargementScan() {
                 color: '#17744B',
               }}
             >
-              {attendees.length + 8} / 18
+              – / –
             </span>
           </div>
 
           {/* Liste des participants émargés */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {attendees.map((p, idx) => (
-              <div
-                key={`${p.n}-${idx}`}
-                style={{
-                  display: 'flex',
-                  gap: '10px',
-                  alignItems: 'center',
-                }}
-              >
-                <span
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    flex: 'none',
-                    borderRadius: '50%',
-                    background: p.bg,
-                    color: '#fff',
-                    font: "700 12px 'Nunito', sans-serif",
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {p.i}
-                </span>
-
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                  <span
-                    style={{
-                      font: "700 15px 'Nunito', sans-serif",
-                      color: '#0E1E4A',
-                    }}
-                  >
-                    {p.n}
-                  </span>
-                  <span
-                    style={{
-                      font: "500 13px 'Nunito', sans-serif",
-                      color: '#6A7189',
-                    }}
-                  >
-                    {p.t}
-                  </span>
-                </div>
-
-                <span
-                  style={{
-                    font: "600 13px 'JetBrains Mono', monospace",
-                    color: '#6A7189',
-                  }}
-                >
-                  {p.h}
-                </span>
-              </div>
-            ))}
-          </div>
+          <span style={{ font: "500 14px 'Nunito', sans-serif", color: '#6A7189' }}>
+            La liste des présences n'est pas encore disponible.
+          </span>
 
           {/* Espaceur bas pour la navigation */}
           <div aria-hidden="true" style={{ flex: 'none', height: '80px' }} />

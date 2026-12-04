@@ -2,33 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 
-interface SupportItem {
-  id: string;
-  s: string; // Séance
-  t: string; // Titre
-  k: string; // Type (Document, Vidéo, Exercice, Lien)
-  d: string; // Date
-}
-
 /**
- * ============================================================================
- * SUPPORTS DE COURS FORMATEUR (ÉCRANS F2 & F2a DU PROTOTYPE)
- * ============================================================================
- * 100% fidèle au prototype scripts/proto_real.html L612565-614500 :
- * F2 Supports :
- *   - En-tête avec Titre "Supports" + Bouton "+ Publier" en orange #E8742A
- *   - Bannière verte de succès "✓ Support publié. Les équipes sont notifiées."
- *   - Liste des cartes supports avec badge type #F2F0EA, date, titre et séance
- * F2a Publier un support :
- *   - Bouton fermer rond "×"
- *   - Titre "Publier un support"
- *   - Champ Titre (Checklist prototype) avec bordure 2px #0E1E4A
- *   - Sélecteur Séance ("Prototypage rapide · 7 janv. ▾")
- *   - Sélecteur Catégorie ("Innovation ▾")
- *   - Bascule Fichier / Lien
- *   - Fiche fichier uploadé avec icône PDF, jauge verte 70% et checklist-prototype.pdf
- *   - Bouton pilule "Publier" sombre #0E1E4A
- * ============================================================================
+ * Supports de cours du formateur (F2 et F2a).
+ * Aucune route de supports n'existe encore : rien n'est publié depuis cet écran.
  */
 export default function PublicationSupports() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -53,61 +29,13 @@ export default function PublicationSupports() {
     }
   };
 
-  // 1. Données authentiques des supports F2 du prototype (L686029)
-  const [supports, setSupports] = useState<SupportItem[]>([
-    {
-      id: 'sup-1',
-      s: 'Atelier pitch',
-      t: 'Trame de pitch en 7 minutes',
-      k: 'Document',
-      d: '4 janv.',
-    },
-    {
-      id: 'sup-2',
-      s: 'Atelier pitch',
-      t: 'Replay de la séance',
-      k: 'Vidéo',
-      d: '4 janv.',
-    },
-    {
-      id: 'sup-3',
-      s: 'Prototypage rapide',
-      t: 'Fiche maquette papier',
-      k: 'Exercice',
-      d: '6 janv.',
-    },
-    {
-      id: 'sup-4',
-      s: 'Étude de marché',
-      t: 'Banque d’études de marché',
-      k: 'Lien',
-      d: '28 déc.',
-    },
-  ]);
-
   // Formulaire F2a
-  const [titleInput, setTitleInput] = useState<string>('Checklist prototype');
-  const [selectedSession, setSelectedSession] = useState<string>('Prototypage rapide · 7 janv.');
-  const [selectedCategory, setSelectedCategory] = useState<string>('Innovation');
+  const [titleInput, setTitleInput] = useState<string>('');
   const [mediaType, setMediaType] = useState<'fichier' | 'lien'>('fichier');
-  const [showSuccessBanner, setShowSuccessBanner] = useState<boolean>(true);
 
   const handlePublishSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titleInput.trim()) return;
-
-    const newSupport: SupportItem = {
-      id: `sup-${Date.now()}`,
-      s: selectedSession.split('·')[0].trim(),
-      t: titleInput.trim(),
-      k: mediaType === 'fichier' ? 'Document' : 'Lien',
-      d: 'Auj.',
-    };
-
-    setSupports([newSupport, ...supports]);
-    setShowSuccessBanner(true);
-    switchMode('liste');
-    toast.success('Support publié. Les équipes sont notifiées.');
+    toast.error("La publication des supports n'est pas encore disponible : rien n'a été envoyé.");
   };
 
   return (
@@ -173,89 +101,20 @@ export default function PublicationSupports() {
               </button>
             </div>
 
-            {/* Bannière de notification verte authentique */}
-            {showSuccessBanner && (
+            {/* Liste des supports : état d'attente */}
+            <div className="flex flex-col gap-3 md:gap-4 mt-1">
               <div
                 style={{
-                  display: 'flex',
-                  gap: '10px',
-                  padding: '12px 14px',
-                  borderRadius: '16px',
-                  background: '#DFF2E7',
-                  color: '#17744B',
-                  font: "600 15px 'Nunito', sans-serif",
-                  alignItems: 'center',
+                  background: '#fff',
+                  borderRadius: '18px',
+                  boxShadow: '0 4px 16px rgba(14,30,74,.04)',
+                  font: "500 14px 'Nunito', sans-serif",
+                  color: '#6A7189',
                 }}
+                className="p-3.5 sm:p-4 md:p-6"
               >
-                <span style={{ fontWeight: 800 }}>✓</span>
-                <span>Support publié. Les équipes sont notifiées.</span>
+                Les supports de cours ne sont pas encore disponibles.
               </div>
-            )}
-
-            {/* Liste des cartes supports exactes du prototype */}
-            <div className="flex flex-col gap-3 md:gap-4 mt-1">
-              {supports.map((r) => (
-                <div
-                  key={r.id}
-                  style={{
-                    background: '#fff',
-                    borderRadius: '18px',
-                    boxShadow: '0 4px 16px rgba(14,30,74,.04)',
-                  }}
-                  className="p-3.5 sm:p-4 md:p-6 flex flex-col gap-1.5 md:gap-2.5 transition-shadow hover:shadow-md"
-                >
-                  {/* Ligne haute : Badge format (Document/Vidéo/Exercice/Lien) & Date */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        background: '#F2F0EA',
-                        font: "700 12px 'Nunito', sans-serif",
-                        color: '#4A5168',
-                      }}
-                    >
-                      {r.k}
-                    </span>
-
-                    <span
-                      style={{
-                        font: "500 13px 'Nunito', sans-serif",
-                        color: '#6A7189',
-                      }}
-                    >
-                      {r.d}
-                    </span>
-                  </div>
-
-                  {/* Titre du support */}
-                  <span
-                    style={{
-                      font: "700 16px 'Nunito', sans-serif",
-                      color: '#0E1E4A',
-                    }}
-                    className="md:text-[18px]"
-                  >
-                    {r.t}
-                  </span>
-
-                  {/* Séance rattachée */}
-                  <span
-                    style={{
-                      font: "500 14px 'Nunito', sans-serif",
-                      color: '#6A7189',
-                    }}
-                  >
-                    Séance : {r.s}
-                  </span>
-                </div>
-              ))}
             </div>
           </div>
         )}
@@ -312,7 +171,7 @@ export default function PublicationSupports() {
                 type="text"
                 value={titleInput}
                 onChange={(e) => setTitleInput(e.target.value)}
-                required
+                placeholder="Titre du support"
                 style={{
                   minHeight: '50px',
                   borderRadius: '14px',
@@ -346,7 +205,7 @@ export default function PublicationSupports() {
                   color: '#0E1E4A',
                 }}
               >
-                <span>{selectedSession}</span>
+                <span>Pas encore disponible</span>
                 <span style={{ color: '#6A7189' }}>▾</span>
               </div>
             </label>
@@ -370,7 +229,7 @@ export default function PublicationSupports() {
                   color: '#0E1E4A',
                 }}
               >
-                <span>{selectedCategory}</span>
+                <span>Pas encore disponible</span>
                 <span style={{ color: '#6A7189' }}>▾</span>
               </div>
             </label>
@@ -425,7 +284,7 @@ export default function PublicationSupports() {
               </button>
             </div>
 
-            {/* Fiche de fichier PDF uploadé à 70% exacte du prototype */}
+            {/* Fiche du fichier */}
             <div
               style={{
                 background: '#fff',
@@ -471,12 +330,9 @@ export default function PublicationSupports() {
                   style={{
                     font: "700 15px 'Nunito', sans-serif",
                     color: '#0E1E4A',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
                   }}
                 >
-                  checklist-prototype.pdf
+                  L'envoi de fichiers n'est pas encore disponible
                 </span>
 
                 <div
@@ -490,7 +346,7 @@ export default function PublicationSupports() {
                   <div
                     style={{
                       height: '100%',
-                      width: '70%',
+                      width: '0%',
                       borderRadius: '3px',
                       background: '#17744B',
                     }}
@@ -505,7 +361,7 @@ export default function PublicationSupports() {
                   color: '#6A7189',
                 }}
               >
-                70 %
+                –
               </span>
             </div>
 

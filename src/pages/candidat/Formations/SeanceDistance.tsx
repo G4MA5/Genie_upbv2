@@ -1,29 +1,18 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
+import { PAS_DISPONIBLE } from '../../../services/donneesAdmin';
 
 /**
- * ============================================================================
- * P5c : SÉANCE À DISTANCE (ESPACE PARTICIPANT)
- * ============================================================================
- * Reproduction 1:1 intégrale du prototype officiel (Prototype (4).html L19984113) :
- * - Bandeau supérieur violet (#5B3BB5) avec bouton retour `←` translucide
- * - Badge "À distance · en direct"
- * - Titre "Atelier pitch : convaincre en 7 minutes"
- * - Grille fluide 2 colonnes sur grand écran :
- *   - Colonne 1 : Carte des détails (Date: Lundi 4 janvier, Heure: 14:00 – 16:00, Formateur: M. Ibrahim Diallo)
- *     + Notice d'émargement automatique
- *   - Colonne 2 : Carte de connexion avec compte à rebours "Commence dans 12 min" et bouton "Rejoindre la séance ↗"
- * 100% pleine largeur sur grand écran.
+ * P5c : séance à distance (espace participant).
+ * Aucune route de formation n'existe encore : les informations de la séance sont annoncées comme indisponibles.
  */
 
 export default function SeanceDistance() {
   const navigate = useNavigate();
 
   const handleJoin = () => {
-    try {
-      localStorage.setItem('genie_presence_p5c', 'true');
-    } catch (_) {}
-    window.open('https://meet.google.com/new', '_blank');
+    toast("La séance à distance n'est pas encore disponible.");
   };
 
   return (
@@ -43,11 +32,11 @@ export default function SeanceDistance() {
           </button>
 
           <span className="self-start px-3.5 py-1.5 rounded-full bg-white/[0.18] font-bold text-[13px] text-white backdrop-blur-sm">
-            À distance · en direct
+            À distance
           </span>
 
           <h1 className="m-0 font-black text-[28px] sm:text-[34px] leading-[1.1] text-white">
-            Atelier pitch : convaincre en 7 minutes
+            Séance à distance
           </h1>
         </div>
 
@@ -63,15 +52,15 @@ export default function SeanceDistance() {
 
               <div className="min-h-[56px] flex justify-between items-center border-b border-[#F2F0EA] font-medium text-[15px]">
                 <span className="text-[#6A7189]">Date</span>
-                <span className="font-black text-[#0A1430]">Lundi 4 janvier</span>
+                <span className="font-black text-[#0A1430]">Pas encore disponible</span>
               </div>
               <div className="min-h-[56px] flex justify-between items-center border-b border-[#F2F0EA] font-medium text-[15px]">
                 <span className="text-[#6A7189]">Heure</span>
-                <span className="font-black text-[#0A1430]">14:00 – 16:00</span>
+                <span className="font-black text-[#0A1430]">Pas encore disponible</span>
               </div>
               <div className="min-h-[56px] flex justify-between items-center font-medium text-[15px]">
                 <span className="text-[#6A7189]">Formateur</span>
-                <span className="font-black text-[#0A1430]">M. Ibrahim Diallo</span>
+                <span className="font-black text-[#0A1430]">Pas encore disponible</span>
               </div>
             </div>
 
@@ -93,7 +82,7 @@ export default function SeanceDistance() {
                 Salle virtuelle Google Meet
               </span>
               <span className="font-bold text-[15px] text-[#5B3BB5]">
-                Commence dans 12 min
+                {PAS_DISPONIBLE}
               </span>
             </div>
 

@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,81 +10,21 @@ import {
   ArrowRight,
 } from "lucide-react";
 
+import { initiales, PAS_DISPONIBLE, useSuivi } from "../../../services/donneesAdmin";
+
 // ======================================
 // TYPES
 // ======================================
 
-interface EquipeAssiduite {
-  id: number;
-  nom: string;
-  initiales: string;
-  membres: number;
-  seances: number;
-  taux: number;
-  couleur: string;
-}
-
 type Filtre = "Toutes" | "Conformes" | "Sous 70 %";
 
-// ======================================
-// DONNÉES TEMPORAIRES
-// ======================================
-
-const equipes: EquipeAssiduite[] = [
-  {
-    id: 1,
-    nom: "Les Bâtisseurs",
-    initiales: "LB",
-    membres: 5,
-    seances: 12,
-    taux: 96,
-    couleur: "bg-[#DCE6FF] text-[#2457D5]",
-  },
-  {
-    id: 2,
-    nom: "NeoSahel",
-    initiales: "NS",
-    membres: 4,
-    seances: 12,
-    taux: 88,
-    couleur: "bg-[#3263D2] text-white",
-  },
-  {
-    id: 3,
-    nom: "Lagune Lab",
-    initiales: "LG",
-    membres: 6,
-    seances: 12,
-    taux: 91,
-    couleur: "bg-[#ED7327] text-white",
-  },
-  {
-    id: 4,
-    nom: "Kaïros",
-    initiales: "KA",
-    membres: 4,
-    seances: 12,
-    taux: 65,
-    couleur: "bg-[#0E1E4A] text-white",
-  },
-  {
-    id: 5,
-    nom: "Atelier 225",
-    initiales: "A2",
-    membres: 5,
-    seances: 12,
-    taux: 84,
-    couleur: "bg-[#7044B7] text-white",
-  },
-  {
-    id: 6,
-    nom: "Kora Project",
-    initiales: "KP",
-    membres: 4,
-    seances: 12,
-    taux: 68,
-    couleur: "bg-[#008F72] text-white",
-  },
+const couleurs = [
+  "bg-[#DCE6FF] text-[#2457D5]",
+  "bg-[#3263D2] text-white",
+  "bg-[#ED7327] text-white",
+  "bg-[#0E1E4A] text-white",
+  "bg-[#7044B7] text-white",
+  "bg-[#008F72] text-white",
 ];
 
 // ======================================
@@ -95,33 +35,26 @@ export default function AssiduiteFormations() {
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState<Filtre>("Toutes");
 
-  const tauxGlobal = 82;
+  const suivi = useSuivi();
   const seuil = 70;
 
-  const sousSeuil = equipes.filter(
-    (equipe) => equipe.taux < seuil
-  ).length;
-
-  const conformes = equipes.filter(
-    (equipe) => equipe.taux >= seuil
-  ).length;
-
-  const equipesFiltrees = useMemo(() => {
-    return equipes.filter((equipe) => {
-      const correspondRecherche = equipe.nom
-        .toLocaleLowerCase("fr")
-        .includes(recherche.toLocaleLowerCase("fr"));
-
-      const correspondFiltre =
-        filtre === "Toutes" ||
-        (filtre === "Conformes" &&
-          equipe.taux >= seuil) ||
-        (filtre === "Sous 70 %" &&
-          equipe.taux < seuil);
-
-      return correspondRecherche && correspondFiltre;
-    });
-  }, [recherche, filtre]);
+  // Les équipes sont réelles ; les présences ne sont pas encore disponibles.
+  const equipesFiltrees =
+    filtre !== "Toutes"
+      ? []
+      : suivi.equipes
+          .map((e, index) => ({
+            id: e.id,
+            nom: e.nom,
+            initiales: initiales(e.nom),
+            membres: e.nombre_membres,
+            couleur: couleurs[index % couleurs.length],
+          }))
+          .filter((equipe) =>
+            equipe.nom
+              .toLocaleLowerCase("fr")
+              .includes(recherche.toLocaleLowerCase("fr"))
+          );
 
   return (
     <div className="mx-auto mt-[32px] w-full max-w-[1550px] pb-10 text-[#0E1E4A]">
@@ -164,27 +97,13 @@ export default function AssiduiteFormations() {
           </span>
 
           <strong className="mt-3 block font-mono text-[62px] font-extrabold leading-none">
-            {tauxGlobal} %
+            –
           </strong>
 
-          <div
-            className="mt-5 h-[9px] overflow-hidden rounded-full bg-[#364468]"
-            role="progressbar"
-            aria-label="Assiduité de la catégorie"
-            aria-valuenow={tauxGlobal}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div
-              className="h-full rounded-full bg-[#F2C45A]"
-              style={{
-                width: `${tauxGlobal}%`,
-              }}
-            />
-          </div>
+          <div className="mt-5 h-[9px] overflow-hidden rounded-full bg-[#364468]" />
 
           <p className="mt-3 text-[13px] text-[#D4DDF5]">
-            Objectif minimum : {seuil} %
+            Objectif minimum : {seuil} % · taux pas encore disponible
           </p>
         </div>
 
@@ -197,7 +116,7 @@ export default function AssiduiteFormations() {
           />
 
           <strong className="mt-4 font-mono text-[42px] font-black text-[#177A4F]">
-            {conformes}
+            –
           </strong>
 
           <p className="mt-1 text-[14px] font-semibold text-[#177A4F]">
@@ -214,7 +133,7 @@ export default function AssiduiteFormations() {
           />
 
           <strong className="mt-4 font-mono text-[42px] font-black text-[#C86820]">
-            {sousSeuil}
+            –
           </strong>
 
           <p className="mt-1 text-[14px] font-semibold text-[#94601A]">
@@ -310,9 +229,6 @@ export default function AssiduiteFormations() {
 
             <tbody>
               {equipesFiltrees.map((equipe) => {
-                const conforme =
-                  equipe.taux >= seuil;
-
                 return (
                   <tr
                     key={equipe.id}
@@ -346,67 +262,29 @@ export default function AssiduiteFormations() {
                     </td>
 
                     <td className="px-5 py-4 font-mono text-[14px]">
-                      {equipe.seances}
+                      –
                     </td>
 
                     {/* PROGRESSION */}
 
-                    <td className="min-w-[185px] px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-[8px] flex-1 overflow-hidden rounded-full bg-[#E9EDF4]">
-                          <div
-                            className={`h-full rounded-full ${
-                              conforme
-                                ? "bg-[#177A4F]"
-                                : "bg-[#ED7327]"
-                            }`}
-                            style={{
-                              width: `${equipe.taux}%`,
-                            }}
-                          />
-                        </div>
-
-                        <span className="font-mono text-[13px] font-extrabold">
-                          {equipe.taux}%
-                        </span>
-                      </div>
+                    <td className="min-w-[185px] px-5 py-4 text-[12px] text-[#8993AE]">
+                      Pas encore disponible
                     </td>
 
                     {/* STATUT */}
 
-                    <td className="px-5 py-4">
-                      <span
-                        className={`
-                          inline-flex rounded-full
-                          px-3 py-2 text-[12px]
-                          font-extrabold
-                          ${
-                            conforme
-                              ? "bg-[#E6F5EC] text-[#177A4F]"
-                              : "bg-[#FFF0DE] text-[#C86820]"
-                          }
-                        `}
-                      >
-                        {conforme
-                          ? "Conforme"
-                          : "Sous le seuil"}
-                      </span>
+                    <td className="px-5 py-4 text-[12px] text-[#8993AE]">
+                      –
                     </td>
 
                     <td className="px-5 py-4">
-                      {equipe.id === 1 ? (
-                        <Link
-                          to="/admin/equipes/1"
-                          aria-label={`Voir ${equipe.nom}`}
-                          className="inline-flex rounded-lg p-2 text-[#2F6BF0] hover:bg-[#E1EAFF]"
-                        >
-                          <ArrowRight size={19} />
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-[#8993AE]">
-                          —
-                        </span>
-                      )}
+                      <Link
+                        to={`/admin/equipes/${equipe.id}`}
+                        aria-label={`Voir ${equipe.nom}`}
+                        className="inline-flex rounded-lg p-2 text-[#2F6BF0] hover:bg-[#E1EAFF]"
+                      >
+                        <ArrowRight size={19} />
+                      </Link>
                     </td>
                   </tr>
                 );
@@ -419,8 +297,6 @@ export default function AssiduiteFormations() {
 
         <div className="mt-5 space-y-3 lg:hidden">
           {equipesFiltrees.map((equipe) => {
-            const conforme = equipe.taux >= seuil;
-
             return (
               <article
                 key={equipe.id}
@@ -445,50 +321,24 @@ export default function AssiduiteFormations() {
                     </h3>
 
                     <p className="mt-1 text-[12px] text-[#7783A0]">
-                      {equipe.membres} membres · {equipe.seances} séances
+                      {equipe.membres} membres
                     </p>
                   </div>
 
-                  <strong className="font-mono text-[20px]">
-                    {equipe.taux}%
-                  </strong>
-                </div>
-
-                <div className="mt-4 h-[9px] overflow-hidden rounded-full bg-[#E9EDF4]">
-                  <div
-                    className={`h-full rounded-full ${
-                      conforme
-                        ? "bg-[#177A4F]"
-                        : "bg-[#ED7327]"
-                    }`}
-                    style={{
-                      width: `${equipe.taux}%`,
-                    }}
-                  />
                 </div>
 
                 <div className="mt-3 flex items-center justify-between">
-                  <span
-                    className={`text-[12px] font-bold ${
-                      conforme
-                        ? "text-[#177A4F]"
-                        : "text-[#C86820]"
-                    }`}
-                  >
-                    {conforme
-                      ? "Conforme"
-                      : "Sous le seuil"}
+                  <span className="text-[12px] font-bold text-[#8993AE]">
+                    Présences pas encore disponibles
                   </span>
 
-                  {equipe.id === 1 && (
-                    <Link
-                      to="/admin/equipes/1"
-                      className="inline-flex items-center gap-1 text-[12px] font-bold text-[#2F6BF0]"
-                    >
-                      Fiche équipe
-                      <ArrowRight size={15} />
-                    </Link>
-                  )}
+                  <Link
+                    to={`/admin/equipes/${equipe.id}`}
+                    className="inline-flex items-center gap-1 text-[12px] font-bold text-[#2F6BF0]"
+                  >
+                    Fiche équipe
+                    <ArrowRight size={15} />
+                  </Link>
                 </div>
               </article>
             );
@@ -497,14 +347,14 @@ export default function AssiduiteFormations() {
 
         {equipesFiltrees.length === 0 && (
           <p className="mt-5 rounded-xl bg-[#F5F6FA] p-10 text-center text-sm text-[#7783A0]">
-            Aucune équipe ne correspond aux filtres.
+            {filtre !== "Toutes"
+              ? PAS_DISPONIBLE
+              : suivi.chargement
+                ? "Chargement..."
+                : "Aucune équipe ne correspond aux filtres."}
           </p>
         )}
       </section>
-
-      <p className="mt-6 text-xs text-[#8793B1]">
-        Données de démonstration. Le taux global de 82 % est celui de la maquette et n'est pas calculé à partir des six équipes présentées.
-      </p>
     </div>
   );
 }

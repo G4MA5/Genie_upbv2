@@ -1,0 +1,27 @@
+name: Verification production frontend
+
+# Controle automatique apres chaque mise en production (Vercel signale ses
+# deploiements a GitHub). Un echec signifie : revenir au deploiement precedent.
+on:
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  verifier:
+    name: Le site et le sous-domaine repondent
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      startsWith(github.event.deployment_status.environment, 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          echec=0
+          verifier() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 10 --retry-all-errors -m 60 "$2")
+            if [ "$code" = "$1" ]; then echo "OK  $code $2"; else echo "KO  $code (attendu $1) $2"; echec=1; fi
+          }
+          verifier 200 https://www.le-genie-upb.com/
+          verifier 200 https://admin.le-genie-upb.com/admin/connexion
+          exit $echec

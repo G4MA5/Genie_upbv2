@@ -14,19 +14,11 @@ import {
 } from "lucide-react";
 
 import AssiduiteFormations from "./formations/AssiduiteFormations";
+import { PAS_DISPONIBLE, useProfil } from "../../services/donneesAdmin";
 
 // ======================================
-// TYPES
+// RUBRIQUES (aucune donnée de formation n'est encore disponible)
 // ======================================
-
-interface Seance {
-  id: number;
-  jour: string;
-  heure: string;
-  titre: string;
-  lieu: string;
-  inscrits: number;
-}
 
 interface Raccourci {
   code: string;
@@ -35,48 +27,17 @@ interface Raccourci {
   path: string;
 }
 
-// ======================================
-// DONNÉES DE LA MAQUETTE
-// ======================================
-
-const seances: Seance[] = [
-  {
-    id: 1,
-    jour: "Auj.",
-    heure: "09:00",
-    titre: "Prototypage rapide et maquettes",
-    lieu: "Fablab, bât. C",
-    inscrits: 18,
-  },
-  {
-    id: 2,
-    jour: "Mar. 12",
-    heure: "14:00",
-    titre: "Préparer sa démo",
-    lieu: "Salle 12",
-    inscrits: 18,
-  },
-  {
-    id: 3,
-    jour: "Jeu. 14",
-    heure: "17:00",
-    titre: "Pitch blanc",
-    lieu: "À distance",
-    inscrits: 18,
-  },
-];
-
 const raccourcis: Raccourci[] = [
   {
     code: "R2a",
     titre: "Planning",
-    description: "12 séances programmées",
+    description: "Pas encore disponible",
     path: "/admin/formations/planning",
   },
   {
     code: "R2b",
     titre: "Supports",
-    description: "8 supports publiés",
+    description: "Pas encore disponible",
     path: "/admin/formations/supports",
   },
   {
@@ -101,8 +62,7 @@ export default function SuiviFormations() {
 
   const [recherche, setRecherche] = useState("");
 
-  const tauxAssiduite = 82;
-  const equipesSousSeuil = 2;
+  const profil = useProfil();
 
   return (
     <div
@@ -194,14 +154,6 @@ export default function SuiviFormations() {
             aria-label="Indicateur de messagerie"
           >
             <Mail size={20} strokeWidth={2.5} />
-
-            <span
-              className="
-                absolute right-[9px] top-[7px]
-                h-[8px] w-[8px]
-                rounded-full bg-[#ED7327]
-              "
-            />
           </div>
 
           {/* PROFIL RESPONSABLE */}
@@ -223,7 +175,7 @@ export default function SuiviFormations() {
                 font-bold text-[#2457D5]
               "
             >
-              AK
+              {profil.initiales}
             </div>
 
             <div className="hidden pr-[8px] sm:block">
@@ -233,11 +185,11 @@ export default function SuiviFormations() {
                   leading-tight text-[#0A1430]
                 "
               >
-                Dr Konan
+                {profil.nom}
               </p>
 
               <p className="mt-1 text-[12px] text-[#8290AF]">
-                Responsable Innovation
+                {profil.role}
               </p>
             </div>
           </div>
@@ -305,62 +257,9 @@ export default function SuiviFormations() {
             </h2>
 
             <div className="border-t border-[#ECECE7]">
-              {seances.map((seance) => (
-                <div
-                  key={seance.id}
-                  className="
-                    grid min-h-[80px]
-                    grid-cols-[78px_minmax(0,1fr)]
-                    items-center gap-[16px]
-                    border-b border-[#ECECE7]
-                    py-[14px]
-                    sm:grid-cols-[84px_minmax(0,1fr)_auto]
-                    sm:gap-[15px]
-                  "
-                >
-                  {/* DATE ET HEURE */}
-
-                  <div
-                    className="
-                      flex flex-col
-                      font-mono text-[15px]
-                      font-medium leading-[1.35]
-                      text-[#2E67FF]
-                    "
-                  >
-                    <span>{seance.jour}</span>
-                    <span>{seance.heure}</span>
-                  </div>
-
-                  {/* NOM DE SÉANCE */}
-
-                  <h3
-                    className="
-                      min-w-0 text-[16px]
-                      font-extrabold leading-[1.55]
-                      text-[#0A1430]
-                    "
-                  >
-                    {seance.titre}
-                  </h3>
-
-                  {/* LIEU ET INSCRITS */}
-
-                  <p
-                    className="
-                      col-start-2 text-[14px]
-                      font-medium leading-[1.4]
-                      text-[#7783A0]
-                      sm:col-start-auto
-                      sm:text-right sm:text-[15px]
-                    "
-                  >
-                    {seance.lieu}
-                    {" · "}
-                    {seance.inscrits} inscrits
-                  </p>
-                </div>
-              ))}
+              <p className="border-b border-[#ECECE7] py-[28px] text-[15px] font-medium text-[#7783A0]">
+                {PAS_DISPONIBLE}
+              </p>
             </div>
           </section>
 
@@ -400,33 +299,12 @@ export default function SuiviFormations() {
                 sm:text-[74px]
               "
             >
-              {tauxAssiduite} %
+              –
             </strong>
 
             {/* BARRE DE PROGRESSION */}
 
-            <div
-              className="
-                mt-[12px] h-[9px]
-                w-full overflow-hidden
-                rounded-full bg-[#364468]
-              "
-              role="progressbar"
-              aria-label="Taux d'assiduité"
-              aria-valuenow={tauxAssiduite}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="
-                  h-full rounded-full
-                  bg-[#F2C45A]
-                "
-                style={{
-                  width: `${tauxAssiduite}%`,
-                }}
-              />
-            </div>
+            <div className="mt-[12px] h-[9px] w-full overflow-hidden rounded-full bg-[#364468]" />
 
             <p
               className="
@@ -434,7 +312,7 @@ export default function SuiviFormations() {
                 font-medium text-[#D4DDF5]
               "
             >
-              {equipesSousSeuil} équipes sous 70 %
+              {PAS_DISPONIBLE}
             </p>
           </aside>
         </div>

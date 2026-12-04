@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   Search,
@@ -11,77 +11,35 @@ import {
   X,
 } from "lucide-react";
 
+import { Erreur } from "../../components/ui/EtatRequete";
+import { messageBackend } from "../../services/droits";
+import { EtatEquipe } from "../../services/suivi";
+import {
+  chefDe,
+  libelleCategorie,
+  PAS_DISPONIBLE,
+  useProfil,
+  useSuivi,
+} from "../../services/donneesAdmin";
+
 // ==========================================
 // TYPES
 // ==========================================
 
-type Categorie =
-  | "Innovation"
-  | "Technologie"
-  | "Économie"
-  | "Droit";
+type Statut = "Brouillon" | "Soumise" | "Validée" | "Refusée";
 
-type Statut =
-  | "Brouillon"
-  | "Soumise"
-  | "Validée"
-  | "Refusée"
-  | "Liste d'attente";
-
-interface EquipeExport {
-  nom: string;
-  chef: string;
-  categorie: Categorie;
-  statut: Statut;
-}
-
-// ==========================================
-// DONNÉES DE DÉMONSTRATION
-// ==========================================
-
-// Ces données servent uniquement à tester
-// le téléchargement avant connexion au backend.
-
-const equipesDemo: EquipeExport[] = [
-  {
-    nom: "Les Bâtisseurs",
-    chef: "Aya Kouassi",
-    categorie: "Innovation",
-    statut: "Soumise",
-  },
-  {
-    nom: "NeoSahel",
-    chef: "Moussa Diabaté",
-    categorie: "Innovation",
-    statut: "Soumise",
-  },
-  {
-    nom: "Lagune Lab",
-    chef: "Fatou Touré",
-    categorie: "Innovation",
-    statut: "Validée",
-  },
-  {
-    nom: "Atelier 225",
-    chef: "Jean N’Guessan",
-    categorie: "Innovation",
-    statut: "Liste d'attente",
-  },
-];
-
-const categories: Categorie[] = [
-  "Innovation",
-  "Technologie",
-  "Économie",
-  "Droit",
-];
+const statutParEtat: Record<EtatEquipe, Statut> = {
+  brouillon: "Brouillon",
+  soumise: "Soumise",
+  validee: "Validée",
+  refusee: "Refusée",
+};
 
 const statutsDisponibles: Statut[] = [
   "Brouillon",
   "Soumise",
   "Validée",
   "Refusée",
-  "Liste d'attente",
 ];
 
 // ==========================================
@@ -93,15 +51,19 @@ export default function ExportDonnees() {
     openAdminMenu: () => void;
   }>();
 
-  // Catégorie sélectionnée
-  const [categorie, setCategorie] =
-    useState<Categorie>("Innovation");
+  const suivi = useSuivi();
+  const profil = useProfil();
+  const categories = (suivi.donnees?.categories ?? []).map((c) =>
+    libelleCategorie(c.titre)
+  );
+
+  // Catégorie sélectionnée ("" : toutes)
+  const [categorie, setCategorie] = useState("");
 
   // Statuts sélectionnés par défaut
   const [statuts, setStatuts] = useState<Statut[]>([
     "Soumise",
     "Validée",
-    "Liste d'attente",
   ]);
 
   // Recherche de l'en-tête
@@ -125,16 +87,26 @@ export default function ExportDonnees() {
   }
 
   // ========================================
-  // FILTRAGE DES DONNÉES DE DÉMONSTRATION
+  // FILTRAGE
   // ========================================
 
-  const equipesFiltrees = useMemo(() => {
-    return equipesDemo.filter(
+  const texte = recherche.trim().toLocaleLowerCase("fr");
+  const equipesFiltrees = suivi.equipes
+    .map((e) => {
+      const chef = chefDe(e);
+      return {
+        nom: e.nom,
+        chef: chef ? `${chef.prenom} ${chef.nom}` : "",
+        categorie: libelleCategorie(e.categorie.titre),
+        statut: statutParEtat[e.etat],
+      };
+    })
+    .filter(
       (equipe) =>
-        equipe.categorie === categorie &&
-        statuts.includes(equipe.statut)
+        (!categorie || equipe.categorie === categorie) &&
+        statuts.includes(equipe.statut) &&
+        `${equipe.nom} ${equipe.chef}`.toLocaleLowerCase("fr").includes(texte)
     );
-  }, [categorie, statuts]);
 
   // ========================================
   // EXPORT CSV COMPATIBLE EXCEL
@@ -150,7 +122,7 @@ export default function ExportDonnees() {
 
     if (equipesFiltrees.length === 0) {
       setNotification(
-        "Aucune donnée de démonstration ne correspond aux filtres."
+        "Aucune équipe ne correspond aux filtres."
       );
       return;
     }
@@ -204,7 +176,7 @@ export default function ExportDonnees() {
       .toISOString()
       .slice(0, 10);
 
-    lien.download = `genie-upb_${categorie
+    lien.download = `genie-upb_${(categorie || "toutes")
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")}_${date}.csv`;
@@ -216,7 +188,7 @@ export default function ExportDonnees() {
     URL.revokeObjectURL(url);
 
     setNotification(
-      `Export CSV de démonstration : ${equipesFiltrees.length} équipe(s). Les 31 équipes du prototype ne sont pas encore connectées.`
+      `Export CSV : ${equipesFiltrees.length} équipe(s).`
     );
   }
 
@@ -301,14 +273,6 @@ export default function ExportDonnees() {
             "
           >
             <Mail size={20} strokeWidth={2.5} />
-
-            <span
-              className="
-                absolute right-[9px] top-[7px]
-                h-[8px] w-[8px]
-                rounded-full bg-[#ED7327]
-              "
-            />
           </div>
 
           <div
@@ -328,16 +292,16 @@ export default function ExportDonnees() {
                 font-bold text-[#2457D5]
               "
             >
-              AK
+              {profil.initiales}
             </div>
 
             <div className="hidden pr-[8px] sm:block">
               <p className="text-[17px] font-extrabold leading-tight text-[#0A1430]">
-                Dr Konan
+                {profil.nom}
               </p>
 
               <p className="mt-1 text-[12px] text-[#8290AF]">
-                Responsable Innovation
+                {profil.role}
               </p>
             </div>
           </div>
@@ -412,7 +376,7 @@ export default function ExportDonnees() {
                   value={categorie}
                   onChange={(event) =>
                     setCategorie(
-                      event.target.value as Categorie
+                      event.target.value
                     )
                   }
                   className="
@@ -429,6 +393,7 @@ export default function ExportDonnees() {
                     focus:border-[#2F6BF0]
                   "
                 >
+                  <option value="">Toutes les catégories</option>
                   {categories.map((item) => (
                     <option
                       key={item}
@@ -533,7 +498,7 @@ export default function ExportDonnees() {
             <button
               type="button"
               onClick={exporterTableur}
-              disabled={statuts.length === 0}
+              disabled={statuts.length === 0 || equipesFiltrees.length === 0}
               className="
                 mt-[2px] flex
                 min-h-[64px] w-full
@@ -554,9 +519,13 @@ export default function ExportDonnees() {
               <ArrowDownToLine size={20} />
 
               <span>
-                Exporter en tableur (31 équipes)
+                Exporter en tableur ({equipesFiltrees.length} équipe{equipesFiltrees.length > 1 ? "s" : ""})
               </span>
             </button>
+
+            {suivi.erreur ? (
+              <Erreur message={messageBackend(suivi.erreur)} onRetry={suivi.recharger} />
+            ) : null}
 
             {/* NOTIFICATION */}
 
@@ -623,7 +592,7 @@ export default function ExportDonnees() {
                 sm:text-[28px]
               "
             >
-              12 déc. 2026 à 18:04
+              Pas encore disponible
             </h2>
 
             <p
@@ -634,11 +603,7 @@ export default function ExportDonnees() {
                 text-[#C9D1E8]
               "
             >
-              genie-upb_innovation_2026-12-12.xlsx
-              {" · "}
-              28 équipes
-              {" · "}
-              par Dr A. Konan
+              L'historique des exports : {PAS_DISPONIBLE.toLowerCase()}
             </p>
           </aside>
 
