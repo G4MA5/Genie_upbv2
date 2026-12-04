@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Radar, RefreshCw } from 'lucide-react';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import InnoRubiksCube from './InnoRubiksCube';
 
@@ -297,7 +298,7 @@ const InnoEpreuveDesktop: React.FC = () => {
     const reset = (p: HTMLElement) => {
       const cv = p.querySelector<HTMLElement & { _cube?: CubeController }>('[data-p1vis]');
       if (cv && cv._cube) cv._cube.scramble();
-      p.querySelectorAll<HTMLElement>('[data-pop]').forEach((el) =>
+      p.querySelectorAll<HTMLElement>('[data-pop], [data-dot]').forEach((el) =>
         el.getAnimations().forEach((x) => x.cancel())
       );
       p.querySelectorAll<HTMLElement & { _iv?: ReturnType<typeof setInterval> }>('[data-count]').forEach((el) => {
@@ -345,8 +346,8 @@ const InnoEpreuveDesktop: React.FC = () => {
         }
       }
 
-      // Panneau 1 : Pop-in des pastilles/silhouettes/calendriers et compteurs
-      if (i === 1) {
+      // Panneau 2 : Pop-in des pastilles/silhouettes/calendriers et compteurs
+      if (i === 2) {
         p.querySelectorAll<HTMLElement>('[data-pop]').forEach((c, ci) =>
           c.querySelectorAll<HTMLElement>('[data-dot]').forEach((el, n) =>
             A(el, [{ opacity: 0, scale: 0 }, { opacity: 1, scale: 1 }], {
@@ -553,7 +554,7 @@ const InnoEpreuveDesktop: React.FC = () => {
           willChange: 'transform',
         }}
       >
-        {/* Conteneur des 2 panneaux */}
+        {/* Conteneur des 3 panneaux */}
         <div style={{ position: 'absolute', inset: 0, background: '#F4F7FD' }}>
           {/* PANNEAU 0 : L’ÉPREUVE */}
           <div
@@ -660,9 +661,143 @@ const InnoEpreuveDesktop: React.FC = () => {
             </div>
           </div>
 
-          {/* PANNEAU 1 : EN CHIFFRES */}
+          {/* PANNEAU 1 : THÈME DE L’ÉDITION */}
           <div
             data-ipanel="1"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '70px clamp(16px, 4vw, 48px) 30px',
+              visibility: 'hidden',
+            }}
+          >
+            <div
+              data-ifit="1"
+              style={{
+                width: '100%',
+                maxWidth: '860px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '26px',
+                textAlign: 'center',
+              }}
+            >
+              <span
+                data-pop="1"
+                style={{
+                  font: '900 clamp(18px, 1.8vw, 24px)/1 Nunito, sans-serif',
+                  letterSpacing: '.02em',
+                  color: '#F58220',
+                  textTransform: 'uppercase',
+                  opacity: 0,
+                  scale: '.6',
+                }}
+              >
+                THÈME DE L’ÉDITION
+              </span>
+
+              <div
+                data-pop="1"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '14px',
+                  opacity: 0,
+                  scale: '.6',
+                }}
+              >
+                <span
+                  style={{
+                    width: '74px',
+                    height: '74px',
+                    borderRadius: '22px',
+                    background: '#1D4FD8',
+                    color: '#fff',
+                    display: 'grid',
+                    placeItems: 'center',
+                    rotate: '-4deg',
+                    boxShadow: '0 14px 28px rgba(29, 79, 216, 0.28)',
+                  }}
+                >
+                  <Radar size={34} strokeWidth={2.1} />
+                </span>
+
+                <span
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '50%',
+                    background: '#0A1430',
+                    color: '#fff',
+                    display: 'grid',
+                    placeItems: 'center',
+                    font: '900 18px/1 Nunito, sans-serif',
+                    boxShadow: '0 8px 18px rgba(10, 20, 48, 0.2)',
+                  }}
+                >
+                  &amp;
+                </span>
+
+                <span
+                  style={{
+                    width: '74px',
+                    height: '74px',
+                    borderRadius: '22px',
+                    background: 'linear-gradient(160deg, #FF9A3D, #E8621A)',
+                    color: '#fff',
+                    display: 'grid',
+                    placeItems: 'center',
+                    rotate: '4deg',
+                    boxShadow: '0 14px 28px rgba(232, 98, 26, 0.28)',
+                  }}
+                >
+                  <RefreshCw size={34} strokeWidth={2.1} />
+                </span>
+              </div>
+
+              <h2
+                data-pop="1"
+                style={{
+                  margin: 0,
+                  font: '900 clamp(38px, 5vw, 72px)/.98 Nunito, sans-serif',
+                  letterSpacing: '-.025em',
+                  color: '#0A1430',
+                  textWrap: 'balance',
+                  opacity: 0,
+                  scale: '.6',
+                }}
+              >
+                Surveillance territoriale{' '}
+                <span style={{ color: '#1D4FD8' }}>et économie circulaire</span>
+              </h2>
+
+              <span
+                data-pop="1"
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  background: '#0A1430',
+                  color: '#fff',
+                  font: "800 12px 'JetBrains Mono', monospace",
+                  letterSpacing: '.12em',
+                  textTransform: 'uppercase',
+                  opacity: 0,
+                  scale: '.6',
+                }}
+              >
+                GÉNIE UPB · ÉDITION 3
+              </span>
+            </div>
+          </div>
+
+          {/* PANNEAU 2 : EN CHIFFRES */}
+          <div
+            data-ipanel="2"
             style={{
               position: 'absolute',
               inset: 0,
@@ -1163,7 +1298,52 @@ const InnoEpreuveMobile: React.FC = () => {
         </p>
       </div>
 
-      {/* 2. PANNEAU EN CHIFFRES */}
+      {/* 2. PANNEAU THÈME DE L’ÉDITION */}
+      <div className="w-full max-w-[640px] mx-auto flex flex-col items-center text-center gap-5">
+        <span
+          className="font-black text-[16px] sm:text-[18px] uppercase tracking-[0.04em] text-[#F58220]"
+          style={{ fontFamily: "'Nunito', sans-serif" }}
+        >
+          THÈME DE L’ÉDITION
+        </span>
+
+        <div className="flex items-center justify-center gap-3 my-1">
+          <span
+            className="w-[60px] h-[60px] rounded-[18px] bg-[#1D4FD8] text-white grid place-items-center -rotate-3 shadow-[0_12px_24px_rgba(29,79,216,0.28)]"
+          >
+            <Radar size={28} strokeWidth={2.1} />
+          </span>
+          <span
+            className="w-[32px] h-[32px] rounded-full bg-[#0A1430] text-white grid place-items-center font-black text-[16px]"
+            style={{ fontFamily: "'Nunito', sans-serif" }}
+          >
+            &amp;
+          </span>
+          <span
+            className="w-[60px] h-[60px] rounded-[18px] text-white grid place-items-center rotate-3 shadow-[0_12px_24px_rgba(232,98,26,0.28)]"
+            style={{ background: 'linear-gradient(160deg, #FF9A3D, #E8621A)' }}
+          >
+            <RefreshCw size={28} strokeWidth={2.1} />
+          </span>
+        </div>
+
+        <h2
+          className="m-0 font-black text-[clamp(28px,6vw,44px)] leading-[1.05] tracking-[-0.02em] text-[#0A1430] [text-wrap:balance]"
+          style={{ fontFamily: "'Nunito', sans-serif" }}
+        >
+          Surveillance territoriale{' '}
+          <span className="text-[#1D4FD8]">et économie circulaire</span>
+        </h2>
+
+        <span
+          className="px-4 py-1.5 rounded-full bg-[#0A1430] text-white font-extrabold text-[11px] tracking-[0.12em] uppercase"
+          style={{ fontFamily: "'JetBrains Mono', monospace" }}
+        >
+          GÉNIE UPB · ÉDITION 3
+        </span>
+      </div>
+
+      {/* 3. PANNEAU EN CHIFFRES */}
       <div className="w-full max-w-[640px] mx-auto flex flex-col items-center text-center gap-6">
         <span
           className="font-black text-[16px] sm:text-[18px] uppercase tracking-[0.04em] text-[#F58220]"
