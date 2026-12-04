@@ -6,6 +6,18 @@
       "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
       "destination": "/admin/connexion",
       "permanent": false
+    },
+    {
+      "source": "/admin/:chemin*",
+      "has": [{ "type": "host", "value": "le-genie-upb.com" }],
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:chemin*",
+      "has": [{ "type": "host", "value": "www.le-genie-upb.com" }],
+      "destination": "/",
+      "permanent": false
     }
   ],
   "rewrites": [
