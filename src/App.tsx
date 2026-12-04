@@ -1,9 +1,11 @@
-import React, { lazy } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ScrollToTop } from './components/layout/ScrollToTop';
 import { PrototypeNavDrawer } from './components/dev/PrototypeNavDrawer';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { PageLoader } from './components/ui/PageLoader';
+import GardeAdmin from './components/admin/GardeAdmin';
 
 // LAYOUTS PERSISTANTS (Import direct pour éviter le démontage de la Navbar/Sidebar lors des transitions de page)
 import StructurePublique from './structures/StructurePublique';
@@ -24,6 +26,7 @@ const Actualites = lazy(() => import('./pages/publique/Actualites'));
 const ArticleDetail = lazy(() => import('./pages/publique/ArticleDetail'));
 const Partenaires = lazy(() => import('./pages/publique/Partenaires'));
 const Inscription = lazy(() => import('./pages/publique/Inscription'));
+const ResetMotDePasse = lazy(() => import('./pages/publique/ResetMotDePasse'));
 
 // DOMAINE 2 : ESPACE CANDIDAT
 const DashboardCandidat = lazy(() => import('./pages/candidat/DashboardCandidat'));
@@ -57,6 +60,10 @@ const GestionQuotas = lazy(() => import('./pages/admin/GestionQuotas'));
 const ExportDonnees = lazy(() => import('./pages/admin/ExportDonnees'));
 const SuiviFormations = lazy(() => import('./pages/admin/SuiviFormations'));
 const ParametresTournoi = lazy(() => import('./pages/admin/ParametresTournoi'));
+const PersonnelAdmin = lazy(() => import('./pages/admin/PersonnelAdmin'));
+const BadgesAdmin = lazy(() => import('./pages/admin/BadgesAdmin'));
+const ConnexionPersonnel = lazy(() => import('./pages/publique/Connexion'));
+const MotDePasseProvisoire = lazy(() => import('./pages/publique/MotDePasseProvisoire'));
 
 export default function App() {
   return (
@@ -85,6 +92,7 @@ export default function App() {
             <Route path="/partenaires" element={<Partenaires />} />
             <Route path="/inscription" element={<Inscription />} />
             <Route path="/connexion" element={<Navigate to="/inscription" replace />} />
+            <Route path="/reset-password" element={<ResetMotDePasse />} />
           </Route>
 
           {/* ========================================================= */}
@@ -124,16 +132,22 @@ export default function App() {
           {/* ========================================================= */}
           {/* 4. ESPACE ADMIN & ORGANISATION                            */}
           {/* ========================================================= */}
-          <Route element={<StructureAdmin />}>
+          <Route element={<GardeAdmin><StructureAdmin /></GardeAdmin>}>
             <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/admin/equipes" element={<ValidationEquipes />} />
-            <Route path="/admin/equipes/:id" element={<FicheEquipeAdmin />} />
+            <Route path="/admin/equipes" element={<GardeAdmin droit="equipes_suivre"><ValidationEquipes /></GardeAdmin>} />
+            <Route path="/admin/equipes/:id" element={<GardeAdmin droit="equipes_suivre"><FicheEquipeAdmin /></GardeAdmin>} />
             <Route path="/admin/quotas" element={<GestionQuotas />} />
             <Route path="/admin/export" element={<ExportDonnees />} />
             <Route path="/admin/formations" element={<SuiviFormations />} />
             <Route path="/admin/parametres" element={<ParametresTournoi />} />
+            <Route path="/admin/personnel" element={<GardeAdmin droit="personnel_gerer"><PersonnelAdmin /></GardeAdmin>} />
+            <Route path="/admin/badges" element={<GardeAdmin droit="badges_voir_benevoles"><BadgesAdmin /></GardeAdmin>} />
           </Route>
+
+          {/* Connexion du personnel : hors des structures, sans menu d'administration */}
+          <Route path="/admin/connexion" element={<Suspense fallback={<PageLoader />}><ConnexionPersonnel /></Suspense>} />
+          <Route path="/admin/mot-de-passe" element={<Suspense fallback={<PageLoader />}><MotDePasseProvisoire /></Suspense>} />
 
           {/* 404 / REDIRECTION */}
           <Route path="*" element={<Navigate to="/" replace />} />

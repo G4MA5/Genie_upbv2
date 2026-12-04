@@ -15,104 +15,50 @@ import {
 } from "lucide-react";
 
 import heroImage from "../../assets/images/admin_hero_etudiantes.webp";
+import { Erreur } from "../../components/ui/EtatRequete";
+import { useRessource } from "../../services/cache";
+import { messageBackend, useDroits } from "../../services/droits";
+import { personnelApi } from "../../services/personnel";
+import { EtatEquipe } from "../../services/suivi";
+import {
+  dateCourte,
+  initiales,
+  libelleCategorie,
+  dateLongue,
+  PAS_DISPONIBLE,
+  useProfil,
+  useReferentiel,
+  useSuivi,
+} from "../../services/donneesAdmin";
 
 // TYPES
 
-type StatutEquipe = "Soumise" | "Validée" | "Attente";
+type StatutEquipe = "Soumise" | "Validée" | "Brouillon" | "Refusée";
 
-interface Equipe {
-  id: number;
-  nom: string;
-  initiales: string;
-  membres: number;
-  date: string;
-  statut: StatutEquipe;
-  couleur: string;
-  soumissions: number;
-}
-
-interface Formateur {
-  id: number;
-  nom: string;
-  initiales: string;
-  specialite: string;
-  couleur: string;
-}
-
-// DONNÉES DE LA MAQUETTE
-
-const equipes: Equipe[] = [
-  {
-    id: 1,
-    nom: "Les Bâtisseurs",
-    initiales: "LB",
-    membres: 5,
-    date: "il y a 2 h",
-    statut: "Soumise",
-    couleur: "bg-[#DCE6FF] text-[#2457CD]",
-    soumissions: 2,
-  },
-  {
-    id: 2,
-    nom: "NeoSahel",
-    initiales: "NS",
-    membres: 4,
-    date: "hier",
-    statut: "Soumise",
-    couleur: "bg-[#3263D2] text-white",
-    soumissions: 1,
-  },
-  {
-    id: 3,
-    nom: "Lagune Lab",
-    initiales: "LG",
-    membres: 6,
-    date: "3 déc.",
-    statut: "Validée",
-    couleur: "bg-[#ED7327] text-white",
-    soumissions: 1,
-  },
-  {
-    id: 4,
-    nom: "Kaïros",
-    initiales: "KA",
-    membres: 4,
-    date: "1 déc.",
-    statut: "Attente",
-    couleur: "bg-[#0E1E4A] text-white",
-    soumissions: 2,
-  },
-];
-
-const formateurs: Formateur[] = [
-  {
-    id: 1,
-    nom: "Yao Kouamé",
-    initiales: "YK",
-    specialite: "Pitch & business model",
-    couleur: "bg-[#3263D2]",
-  },
-  {
-    id: 2,
-    nom: "Awa Bamba",
-    initiales: "AB",
-    specialite: "Prototypage rapide",
-    couleur: "bg-[#ED7327]",
-  },
-  {
-    id: 3,
-    nom: "Ibrahim Koné",
-    initiales: "IK",
-    specialite: "Design thinking",
-    couleur: "bg-[#14794E]",
-  },
-];
+const statutParEtat: Record<EtatEquipe, StatutEquipe> = {
+  soumise: "Soumise",
+  validee: "Validée",
+  brouillon: "Brouillon",
+  refusee: "Refusée",
+};
 
 const statutStyle: Record<StatutEquipe, string> = {
   Soumise: "bg-[#E4EBFB] text-[#2457D5]",
   Validée: "bg-[#DDF7E9] text-[#08784B]",
-  Attente: "bg-[#FFF2BE] text-[#916000]",
+  Brouillon: "bg-[#FFF2BE] text-[#916000]",
+  Refusée: "bg-[#FBE6E3] text-[#C8372D]",
 };
+
+const couleursEquipes = [
+  "bg-[#DCE6FF] text-[#2457CD]",
+  "bg-[#3263D2] text-white",
+  "bg-[#ED7327] text-white",
+  "bg-[#0E1E4A] text-white",
+];
+
+const couleursFormateurs = ["bg-[#3263D2]", "bg-[#ED7327]", "bg-[#14794E]"];
+
+const SEMAINE = 7 * 24 * 60 * 60 * 1000;
 
 export default function AdminDashboard() {
   const { openAdminMenu } = useOutletContext<{
@@ -122,16 +68,53 @@ export default function AdminDashboard() {
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState("Toutes");
 
-  const equipesFiltrees = equipes.filter((equipe) => {
-    const rechercheOK = equipe.nom
-      .toLocaleLowerCase("fr")
-      .includes(recherche.toLocaleLowerCase("fr"));
+  const suivi = useSuivi();
+  const profil = useProfil();
+  const { droits } = useDroits();
+  const referentiel = useReferentiel().donnees;
+  const formateursApi = useRessource(
+    droits?.personnel_gerer ? "formateurs" : null,
+    () => personnelApi.lister({ role: "formateur", actif: true, limite: 3 })
+  );
 
-    const filtreOK =
-      filtre === "Toutes" || equipe.statut === filtre;
+  const connu = suivi.autorise && suivi.donnees !== null;
+  const compteurs = suivi.donnees?.categories ?? [];
+  const aValider = compteurs.reduce((n, c) => n + c.soumise, 0);
+  const inscrites = compteurs.reduce((n, c) => n + c.total, 0);
+  const portee =
+    compteurs.length === 1
+      ? `Catégorie ${libelleCategorie(compteurs[0].titre)}`
+      : "Toutes les catégories";
+  const cloture = dateLongue(referentiel?.inscriptions_cloture);
 
-    return rechercheOK && filtreOK;
-  });
+  const equipesFiltrees = [...suivi.equipes]
+    .sort((a, b) =>
+      String(b.soumise_le ?? b.cree_le ?? "").localeCompare(
+        String(a.soumise_le ?? a.cree_le ?? "")
+      )
+    )
+    .filter((equipe) =>
+      [equipe.nom, ...equipe.membres.map((m) => `${m.prenom} ${m.nom} ${m.matricule ?? ""}`)]
+        .join(" ")
+        .toLocaleLowerCase("fr")
+        .includes(recherche.toLocaleLowerCase("fr"))
+    )
+    .filter(
+      (equipe) => filtre === "Toutes" || statutParEtat[equipe.etat] === filtre
+    )
+    .slice(0, 4);
+
+  // Soumissions des quatre dernieres semaines (de la plus ancienne a la plus recente)
+  const maintenant = Date.now();
+  const semaines = [3, 2, 1, 0].map(
+    (rang) =>
+      suivi.equipes.filter((e) => {
+        if (!e.soumise_le) return false;
+        const age = maintenant - new Date(e.soumise_le).getTime();
+        return age >= rang * SEMAINE && age < (rang + 1) * SEMAINE;
+      }).length
+  );
+  const maxSemaine = Math.max(...semaines);
 
   return (
     <div className="min-h-full bg-white px-4 pb-10 pt-5 text-[#0A1430] sm:px-7 lg:px-[38px] lg:pt-[31px] w-full">
@@ -182,8 +165,6 @@ export default function AdminDashboard() {
             className="relative flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#F6F7FB]"
           >
             <Mail size={20} strokeWidth={2.5} />
-
-            <span className="absolute right-[9px] top-[7px] h-[8px] w-[8px] rounded-full bg-[#ED7327]" />
           </Link>
 
           {/* PROFIL */}
@@ -191,16 +172,16 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-3 rounded-[22px] bg-white px-[9px] py-[8px] shadow-[0_12px_35px_rgba(18,38,81,0.08)]">
 
             <div className="flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full bg-[#E0E9FF] font-mono text-[17px] font-bold text-[#2457D5]">
-              AK
+              {profil.initiales}
             </div>
 
             <div className="hidden pr-[8px] sm:block">
               <p className="text-[17px] font-extrabold leading-tight">
-                Dr Konan
+                {profil.nom}
               </p>
 
               <p className="mt-1 text-[12px] text-[#8290AF]">
-                Responsable Innovation
+                {profil.role}
               </p>
             </div>
           </div>
@@ -212,6 +193,12 @@ export default function AdminDashboard() {
       <h1 className="mb-[27px] mt-[34px] text-[27px] font-black tracking-[-0.03em] sm:text-[30px]">
         Vue d'ensemble
       </h1>
+
+      {suivi.erreur ? (
+        <div className="mb-4">
+          <Erreur message={messageBackend(suivi.erreur)} onRetry={suivi.recharger} />
+        </div>
+      ) : null}
 
       {/* BANNIÈRE BLEUE */}
 
@@ -247,12 +234,17 @@ export default function AdminDashboard() {
           <div className="max-w-[620px]">
 
             <span className="inline-flex max-w-full items-center rounded-full bg-white px-[20px] py-[9px] text-[25px] font-black leading-tight tracking-tight text-[#2457D5] sm:text-[34px]">
-              12 équipes à valider
+              {!suivi.autorise
+                ? "Équipes non accessibles"
+                : connu
+                  ? `${aValider} équipe${aValider > 1 ? "s" : ""} à valider`
+                  : "Chargement..."}
             </span>
 
             <p className="mt-[20px] max-w-[470px] text-[16px] font-semibold leading-[1.55] sm:text-[17px]">
-              Catégorie Innovation · les validations
-              sont ouvertes jusqu'au 18 décembre.
+              {!suivi.autorise
+                ? "Votre rôle ne donne pas accès au suivi des équipes."
+                : `${portee}${cloture ? ` · inscriptions jusqu'au ${cloture}` : ""}.`}
             </p>
 
             {/* INFOS ÉQUIPES / PLACES */}
@@ -270,7 +262,7 @@ export default function AdminDashboard() {
                     Équipes
                   </p>
                   <p className="text-[13px] font-medium">
-                    18 inscrites
+                    {connu ? `${inscrites} inscrite${inscrites > 1 ? "s" : ""}` : "–"}
                   </p>
                 </div>
               </div>
@@ -290,7 +282,7 @@ export default function AdminDashboard() {
                     Places
                   </p>
                   <p className="text-[13px] font-medium">
-                    3 restantes sur 12
+                    Pas encore disponible
                   </p>
                 </div>
               </div>
@@ -335,7 +327,8 @@ export default function AdminDashboard() {
                 <option value="Toutes">Toutes</option>
                 <option value="Soumise">Soumises</option>
                 <option value="Validée">Validées</option>
-                <option value="Attente">Attente</option>
+                <option value="Brouillon">Brouillons</option>
+                <option value="Refusée">Refusées</option>
               </select>
 
               <ChevronDown
@@ -348,7 +341,7 @@ export default function AdminDashboard() {
 
           <div className="space-y-[7px] rounded-[25px] bg-[#F5F6FA] p-[10px]">
 
-            {equipesFiltrees.map((equipe) => (
+            {equipesFiltrees.map((equipe, index) => (
 
               <Link
                 key={equipe.id}
@@ -357,9 +350,9 @@ export default function AdminDashboard() {
               >
 
                 <span
-                  className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] font-mono text-[17px] font-extrabold ${equipe.couleur}`}
+                  className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] font-mono text-[17px] font-extrabold ${couleursEquipes[index % couleursEquipes.length]}`}
                 >
-                  {equipe.initiales}
+                  {initiales(equipe.nom)}
                 </span>
 
                 <div className="min-w-0 flex-1">
@@ -368,19 +361,18 @@ export default function AdminDashboard() {
                   </p>
 
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] leading-[1.4] text-[#8793B1]">
-                    <span>{equipe.membres} membres · {equipe.date}</span>
-                    <span className="inline-flex items-center rounded-full bg-[#EEF2FC] px-2 py-0.5 text-[11px] font-bold text-[#2457CD]">
-                      {equipe.soumissions > 1
-                        ? `${equipe.soumissions}e soumission`
-                        : "1ère soumission"}
+                    <span>
+                      {equipe.nombre_membres} membre{equipe.nombre_membres > 1 ? "s" : ""}
+                      {dateCourte(equipe.soumise_le ?? equipe.cree_le) &&
+                        ` · ${dateCourte(equipe.soumise_le ?? equipe.cree_le)}`}
                     </span>
                   </div>
                 </div>
 
                 <span
-                  className={`shrink-0 rounded-[12px] px-[13px] py-[8px] text-[12px] font-extrabold ${statutStyle[equipe.statut]}`}
+                  className={`shrink-0 rounded-[12px] px-[13px] py-[8px] text-[12px] font-extrabold ${statutStyle[statutParEtat[equipe.etat]]}`}
                 >
-                  {equipe.statut}
+                  {statutParEtat[equipe.etat]}
                 </span>
 
               </Link>
@@ -389,7 +381,11 @@ export default function AdminDashboard() {
 
             {equipesFiltrees.length === 0 && (
               <p className="p-6 text-center text-sm text-[#8793B1]">
-                Aucune équipe trouvée.
+                {!suivi.autorise
+                  ? "Non accessible avec votre rôle."
+                  : suivi.chargement
+                    ? "Chargement..."
+                    : "Aucune équipe trouvée."}
               </p>
             )}
           </div>
@@ -413,15 +409,19 @@ export default function AdminDashboard() {
             </h3>
 
             <p className="mt-[8px] text-[13px] text-[#C3D1F9]">
-              Depuis l'ouverture le 25 nov.
+              {!connu
+                ? PAS_DISPONIBLE
+                : maxSemaine === 0
+                  ? "Aucune soumission sur les quatre dernières semaines."
+                  : "Sur les quatre dernières semaines"}
             </p>
 
             <div
               className="mt-auto flex h-[112px] items-end gap-[10px]"
               role="img"
-              aria-label="Graphique illustratif des soumissions sur quatre semaines"
+              aria-label={`Soumissions par semaine : ${semaines.join(", ")}`}
             >
-              {[28, 52, 43, 86].map((hauteur, index) => (
+              {semaines.map((nombre, index) => (
                 <div
                   key={index}
                   className={`flex-1 rounded-t-[11px] ${
@@ -429,7 +429,8 @@ export default function AdminDashboard() {
                       ? "bg-[#5897F7]"
                       : "bg-[#3B4560]"
                   }`}
-                  style={{ height: `${hauteur}%` }}
+                  title={`${nombre} soumission(s)`}
+                  style={{ height: `${maxSemaine ? Math.max(4, (nombre / maxSemaine) * 100) : 4}%` }}
                 />
               ))}
             </div>
@@ -442,22 +443,22 @@ export default function AdminDashboard() {
             <div className="flex min-h-[111px] flex-col justify-center rounded-[26px] bg-[#E1EAFF] px-[19px]">
 
               <strong className="font-mono text-[33px] font-extrabold leading-none">
-                3
+                –
               </strong>
 
               <span className="mt-[12px] text-[13px] font-semibold text-[#725100]">
-                En liste d'attente
+                Liste d'attente : pas encore disponible
               </span>
             </div>
 
             <div className="flex min-h-[111px] flex-col justify-center rounded-[26px] bg-[#ED7327] px-[19px] text-white">
 
               <strong className="font-mono text-[33px] font-extrabold leading-none">
-                86%
+                –
               </strong>
 
               <span className="mt-[12px] text-[13px] font-semibold">
-                Assiduité
+                Assiduité : pas encore disponible
               </span>
             </div>
 
@@ -485,36 +486,51 @@ export default function AdminDashboard() {
 
           <div className="space-y-[7px] rounded-[25px] bg-[#F5F6FA] p-[9px]">
 
-            {formateurs.map((formateur) => (
-              <div
-                key={formateur.id}
-                className="flex min-h-[84px] items-center gap-[12px] rounded-[19px] bg-white px-[12px] py-[11px]"
-              >
+            {!formateursApi.donnees?.personnel.length && (
+              <p className="p-6 text-center text-sm text-[#8793B1]">
+                {!droits?.personnel_gerer
+                  ? "Liste réservée aux PCO et au comité technique."
+                  : formateursApi.erreur
+                    ? messageBackend(formateursApi.erreur)
+                    : formateursApi.chargement
+                      ? "Chargement..."
+                      : "Aucun formateur enregistré."}
+              </p>
+            )}
 
-                <span
-                  className={`flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold text-white ${formateur.couleur}`}
+            {formateursApi.donnees?.personnel.map((ligne, index) => {
+              const nom = `${ligne.personne.prenom ?? ""} ${ligne.personne.nom ?? ""}`.trim();
+              return (
+                <div
+                  key={ligne.id_role}
+                  className="flex min-h-[84px] items-center gap-[12px] rounded-[19px] bg-white px-[12px] py-[11px]"
                 >
-                  {formateur.initiales}
-                </span>
 
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-extrabold">
-                    {formateur.nom}
-                  </p>
+                  <span
+                    className={`flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold text-white ${couleursFormateurs[index % couleursFormateurs.length]}`}
+                  >
+                    {initiales(nom)}
+                  </span>
 
-                  <p className="mt-1 text-[12px] leading-[1.35] text-[#8793B1]">
-                    {formateur.specialite}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-extrabold">
+                      {nom}
+                    </p>
+
+                    <p className="mt-1 text-[12px] leading-[1.35] text-[#8793B1]">
+                      Spécialité : pas encore disponible
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/admin/formations"
+                    className="shrink-0 rounded-xl border border-[#E0E6F0] px-[11px] py-[9px] text-[12px] font-semibold text-[#233457] hover:bg-[#F5F6FA]"
+                  >
+                    Séances
+                  </Link>
                 </div>
-
-                <Link
-                  to="/admin/formations"
-                  className="shrink-0 rounded-xl border border-[#E0E6F0] px-[11px] py-[9px] text-[12px] font-semibold text-[#233457] hover:bg-[#F5F6FA]"
-                >
-                  Séances
-                </Link>
-              </div>
-            ))}
+              );
+            })}
 
           </div>
         </section>

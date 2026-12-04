@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import logoUpb from '../assets/images/logo_genie_upb.webp';
 import { PageLoader } from '../components/ui/PageLoader';
+import { useProfil } from '../services/donneesAdmin';
 
 /**
  * ============================================================================
@@ -18,6 +19,7 @@ export default function StructureFormateur() {
   const location = useLocation();
   const navigate = useNavigate();
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  const profil = useProfil();
 
   // Déterminer l'onglet actif : 0 = Séances, 1 = Supports, 2 = Annonces
   const getActiveTab = () => {
@@ -147,14 +149,14 @@ export default function StructureFormateur() {
               Session en cours
             </span>
             <span className="font-black text-[17px] text-[#0A1430]">
-              Formations UPB
+              Pas encore disponible
             </span>
             <span className="font-semibold text-[13px] text-[#E8742A]">
-              Innovation · Édition 2026-2027
+              Édition 2026-2027
             </span>
           </div>
 
-          {/* Bas de sidebar : Profil Mme Konan + Bouton Retour au site */}
+          {/* Bas de sidebar : Profil connecté + Bouton Retour au site */}
           <div className="mt-auto flex flex-col gap-3">
             <div
               onClick={() => navigate('/formateur/seances')}
@@ -163,14 +165,14 @@ export default function StructureFormateur() {
               <span
                 className="w-[42px] h-[42px] shrink-0 rounded-full bg-[#E8742A] text-white grid place-items-center font-extrabold text-[15px] shadow-sm"
               >
-                MK
+                {profil.initiales}
               </span>
               <span className="flex flex-col min-w-0">
                 <span className="font-extrabold text-[15px] text-[#0A1430] whitespace-nowrap">
-                  Mme Konan
+                  {profil.nom}
                 </span>
                 <span className="font-semibold text-[13px] text-[#6A7189] whitespace-nowrap">
-                  Formatrice · Innovation
+                  Espace formateur
                 </span>
               </span>
             </div>

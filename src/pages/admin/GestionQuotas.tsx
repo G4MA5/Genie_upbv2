@@ -1,69 +1,15 @@
 
 import { useState } from "react";
-import {
-  Link,
-  useOutletContext,
-} from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import {
   Search,
   Mail,
   Menu,
-  ArrowRight,
 } from "lucide-react";
 
-// ==========================================
-// TYPES
-// ==========================================
-
-interface EquipeAttente {
-  id: number;
-  position: number;
-  nom: string;
-  responsable: string;
-  date: string;
-}
-
-// ==========================================
-// DONNÉES DU PROTOTYPE R1b
-// ==========================================
-
-const quota = {
-  placesPrises: 9,
-  placesTotales: 12,
-  placesRestantes: 3,
-  listeAttente: 4,
-};
-
-const equipesAttente: EquipeAttente[] = [
-  {
-    id: 2,
-    position: 1,
-    nom: "Atelier 225",
-    responsable: "Jean N’Guessan",
-    date: "13 déc.",
-  },
-  {
-    id: 1,
-    position: 2,
-    nom: "Les Bâtisseurs",
-    responsable: "Aya Kouassi",
-    date: "16 déc.",
-  },
-  {
-    id: 3,
-    position: 3,
-    nom: "Kora Project",
-    responsable: "Ines Ouattara",
-    date: "17 déc.",
-  },
-  {
-    id: 4,
-    position: 4,
-    nom: "Abidjan Makers",
-    responsable: "Paul Brou",
-    date: "18 déc.",
-  },
-];
+import { Erreur } from "../../components/ui/EtatRequete";
+import { messageBackend } from "../../services/droits";
+import { PAS_DISPONIBLE, useProfil, useSuivi } from "../../services/donneesAdmin";
 
 // ==========================================
 // COMPOSANT PRINCIPAL
@@ -75,22 +21,13 @@ export default function GestionQuotas() {
   }>();
 
   const [recherche, setRecherche] = useState("");
+  const suivi = useSuivi();
+  const profil = useProfil();
 
-  const pourcentage =
-    (quota.placesPrises / quota.placesTotales) * 100;
-
-  const equipesFiltrees = equipesAttente.filter((equipe) => {
-    const texte = recherche
-      .trim()
-      .toLocaleLowerCase("fr");
-
-    return (
-      equipe.nom.toLocaleLowerCase("fr").includes(texte) ||
-      equipe.responsable
-        .toLocaleLowerCase("fr")
-        .includes(texte)
-    );
-  });
+  // Seules les equipes validees sont connues : le quota et la liste d'attente ne le sont pas.
+  const validees = suivi.donnees
+    ? String(suivi.donnees.categories.reduce((n, c) => n + c.validee, 0))
+    : "–";
 
   return (
     <div
@@ -171,14 +108,6 @@ export default function GestionQuotas() {
             "
           >
             <Mail size={20} strokeWidth={2.5} />
-
-            <span
-              className="
-                absolute right-[9px] top-[7px]
-                h-[8px] w-[8px]
-                rounded-full bg-[#ED7327]
-              "
-            />
           </div>
 
           <div
@@ -198,7 +127,7 @@ export default function GestionQuotas() {
                 font-bold text-[#2457D5]
               "
             >
-              AK
+              {profil.initiales}
             </div>
 
             <div className="hidden pr-[8px] sm:block">
@@ -208,7 +137,7 @@ export default function GestionQuotas() {
                   leading-tight text-[#0A1430]
                 "
               >
-                Dr Konan
+                {profil.nom}
               </p>
 
               <p
@@ -217,7 +146,7 @@ export default function GestionQuotas() {
                   text-[#8290AF]
                 "
               >
-                Responsable Innovation
+                {profil.role}
               </p>
             </div>
           </div>
@@ -250,6 +179,12 @@ export default function GestionQuotas() {
           Quotas et liste d'attente
         </h1>
 
+        {suivi.erreur ? (
+          <div className="mt-6">
+            <Erreur message={messageBackend(suivi.erreur)} onRetry={suivi.recharger} />
+          </div>
+        ) : null}
+
         {/* =====================================
             STATISTIQUES DES QUOTAS
         ===================================== */}
@@ -274,16 +209,11 @@ export default function GestionQuotas() {
               justify-center rounded-full
             "
             style={{
-              background: `
-                conic-gradient(
-                  #D3661F 0% ${pourcentage}%,
-                  #EEECE6 ${pourcentage}% 100%
-                )
-              `,
+              background: "#EEECE6",
               transform: "rotate(-90deg)",
             }}
             role="img"
-            aria-label={`${quota.placesPrises} places prises sur ${quota.placesTotales}`}
+            aria-label={`Équipes validées : ${validees}`}
           >
             {/* CENTRE BLANC */}
 
@@ -305,7 +235,7 @@ export default function GestionQuotas() {
                   text-[#0E1E4A]
                 "
               >
-                {quota.placesPrises}/{quota.placesTotales}
+                {validees}
               </strong>
 
               <span
@@ -314,7 +244,7 @@ export default function GestionQuotas() {
                   font-semibold text-[#6A7189]
                 "
               >
-                places prises
+                équipes validées
               </span>
             </div>
           </div>
@@ -339,7 +269,7 @@ export default function GestionQuotas() {
                   sm:text-[44px]
                 "
               >
-                {quota.placesTotales}
+                –
               </strong>
 
               <span
@@ -349,7 +279,7 @@ export default function GestionQuotas() {
                   sm:text-[15px]
                 "
               >
-                places au total
+                places au total : pas encore disponible
               </span>
             </div>
 
@@ -364,7 +294,7 @@ export default function GestionQuotas() {
                   sm:text-[44px]
                 "
               >
-                {quota.placesRestantes}
+                –
               </strong>
 
               <span
@@ -374,7 +304,7 @@ export default function GestionQuotas() {
                   sm:text-[15px]
                 "
               >
-                places restantes
+                places restantes : pas encore disponible
               </span>
             </div>
 
@@ -389,7 +319,7 @@ export default function GestionQuotas() {
                   sm:text-[44px]
                 "
               >
-                {quota.listeAttente}
+                –
               </strong>
 
               <span
@@ -399,7 +329,7 @@ export default function GestionQuotas() {
                   sm:text-[15px]
                 "
               >
-                en liste d'attente
+                liste d'attente : pas encore disponible
               </span>
             </div>
           </div>
@@ -416,126 +346,15 @@ export default function GestionQuotas() {
           "
           aria-label="Équipes en liste d'attente"
         >
-          {equipesFiltrees.map((equipe) => (
-            <div
-              key={equipe.id}
-              className="
-                grid min-h-[75px]
-                grid-cols-[50px_minmax(0,1fr)_32px]
-                items-center gap-[12px]
-                border-b border-[#F2F0EA]
-                px-2 py-3
-                sm:grid-cols-[50px_minmax(0,1fr)_180px_110px_30px]
-                sm:gap-[16px] sm:px-[22px]
-              "
-            >
-              {/* POSITION */}
-
-              <span
-                className="
-                  flex h-[47px] w-[47px]
-                  shrink-0 items-center
-                  justify-center rounded-full
-                  bg-[#FBEFD2]
-                  font-mono text-[19px]
-                  font-extrabold text-[#8A5A00]
-                "
-              >
-                {equipe.position}
-              </span>
-
-              {/* NOM DE L'ÉQUIPE */}
-
-              <div className="min-w-0">
-                <p
-                  className="
-                    truncate text-[16px]
-                    font-extrabold text-[#0E1E4A]
-                    sm:text-[17px]
-                  "
-                >
-                  {equipe.nom}
-                </p>
-
-                {/* INFORMATIONS SUR MOBILE */}
-
-                <div
-                  className="
-                    mt-[3px] flex flex-wrap
-                    gap-x-3 gap-y-1
-                    text-[12px] text-[#6A7189]
-                    sm:hidden
-                  "
-                >
-                  <span>{equipe.responsable}</span>
-                  <span>{equipe.date}</span>
-                </div>
-              </div>
-
-              {/* RESPONSABLE */}
-
-              <span
-                className="
-                  hidden truncate text-[15px]
-                  font-medium text-[#4A5168]
-                  sm:block
-                "
-              >
-                {equipe.responsable}
-              </span>
-
-              {/* DATE */}
-
-              <span
-                className="
-                  hidden whitespace-nowrap
-                  text-[15px] font-medium
-                  text-[#6A7189]
-                  sm:block
-                "
-              >
-                {equipe.date}
-              </span>
-
-              {/* ACCÈS FICHE */}
-
-              <Link
-                to={
-                  equipe.nom === "Les Bâtisseurs"
-                    ? "/admin/equipes/1"
-                    : "/admin/equipes"
-                }
-                aria-label={`Consulter ${equipe.nom}`}
-                className="
-                  flex h-[38px] w-[32px]
-                  items-center justify-center
-                  rounded-lg text-[#0E1E4A]
-                  transition-all
-                  hover:bg-[#F5F6FA]
-                  hover:text-[#2F6BF0]
-                "
-              >
-                <ArrowRight
-                  size={21}
-                  strokeWidth={1.6}
-                />
-              </Link>
-            </div>
-          ))}
-
-          {/* AUCUN RÉSULTAT */}
-
-          {equipesFiltrees.length === 0 && (
-            <div
-              className="
-                px-5 py-12 text-center
-                text-[14px] font-semibold
-                text-[#6A7189]
-              "
-            >
-              Aucune équipe trouvée.
-            </div>
-          )}
+          <div
+            className="
+              px-5 py-12 text-center
+              text-[14px] font-semibold
+              text-[#6A7189]
+            "
+          >
+            Liste d'attente : {PAS_DISPONIBLE.toLowerCase()}
+          </div>
         </section>
       </main>
     </div>

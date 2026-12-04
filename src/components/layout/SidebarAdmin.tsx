@@ -1,5 +1,5 @@
 
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
   LayoutGrid,
@@ -10,8 +10,14 @@ import {
   CircleGauge,
   ArrowLeft,
   X,
+  UsersRound,
+  BadgeCheck,
+  LogOut,
 } from "lucide-react";
 
+import { jeton } from "../../services/api";
+import { deconnecter, useDroits } from "../../services/droits";
+import { dateLongue, useReferentiel } from "../../services/donneesAdmin";
 import logoUpb from "../../assets/images/logo_genie_upb.webp";
 
 type SidebarAdminProps = {
@@ -27,7 +33,7 @@ const navigation = [
   },
   {
     label: "Fiche équipe",
-    path: "/admin/equipes/1",
+    path: "/admin/equipes",
     icon: CircleDot,
   },
   {
@@ -57,6 +63,21 @@ export default function SidebarAdmin({
   onClose,
 }: SidebarAdminProps) {
   const location = useLocation();
+  const { droits } = useDroits();
+  const cloture = dateLongue(useReferentiel().donnees?.inscriptions_cloture);
+  const navigate = useNavigate();
+
+  const seDeconnecter = () => {
+    deconnecter();
+    onClose();
+    navigate("/admin/connexion", { replace: true });
+  };
+
+  const entrees = [
+    ...navigation,
+    ...(droits?.personnel_gerer ? [{ label: "Personnel", path: "/admin/personnel", icon: UsersRound }] : []),
+    ...(droits?.badges_voir_benevoles ? [{ label: "Badges", path: "/admin/badges", icon: BadgeCheck }] : []),
+  ];
 
   const pathname =
     location.pathname.replace(/\/+$/, "") || "/";
@@ -92,6 +113,12 @@ export default function SidebarAdmin({
           pathname === "/admin/formations" &&
           activeTab === "presence"
         );
+
+      case "Personnel":
+        return pathname === "/admin/personnel";
+
+      case "Badges":
+        return pathname === "/admin/badges";
 
       default:
         return false;
@@ -184,7 +211,7 @@ export default function SidebarAdmin({
           aria-label="Navigation responsable"
           className="flex shrink-0 flex-col gap-[7px]"
         >
-          {navigation.map((item) => {
+          {entrees.map((item) => {
             const Icon = item.icon;
             const active = estActif(item.label);
 
@@ -247,6 +274,19 @@ export default function SidebarAdmin({
           })}
         </nav>
 
+        {jeton.lire() && (
+          <button
+            type="button"
+            onClick={seDeconnecter}
+            className="mt-[18px] flex h-[48px] shrink-0 items-center gap-[15px] rounded-[20px] px-[18px] text-[15px] font-semibold text-[#283657] hover:bg-white/70 cursor-pointer"
+          >
+            <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl bg-[#E8ECF5] text-[#213765]">
+              <LogOut size={16} />
+            </span>
+            Se déconnecter
+          </button>
+        )}
+
         {/* PARTIE INFÉRIEURE */}
         <div className="mt-auto shrink-0 pt-10">
 
@@ -278,7 +318,7 @@ export default function SidebarAdmin({
               </h3>
 
               <p className="mt-[14px] text-[15px] font-semibold">
-                18 décembre 2026
+                {cloture || "Date pas encore disponible"}
               </p>
 
               <Link

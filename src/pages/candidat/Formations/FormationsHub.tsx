@@ -109,7 +109,7 @@ export default function FormationsHub() {
             className="bg-white rounded-[22px] p-5 min-h-[120px] flex flex-col justify-between shadow-[0_10px_30px_rgba(14,30,74,0.05)] border border-[#EEF1F7] cursor-pointer transition-transform duration-200 hover:-translate-y-1"
           >
             <span className="font-black text-[30px] text-[#F58220]">
-              0
+              —
             </span>
             <span className="font-black text-[16px] text-[#0A1430] flex items-center justify-between">
               <span>Annonces</span>

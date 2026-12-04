@@ -55,6 +55,10 @@ type Options = {
   public?: boolean;
 };
 
+/** Code renvoye (403) tant que le mot de passe provisoire n'a pas ete change. */
+export const MDP_A_CHANGER = 'mdp_a_changer';
+export const PAGE_MOT_DE_PASSE = '/admin/mot-de-passe';
+
 async function envoyer(path: string, opts: Options): Promise<Response> {
   const base = opts.base ?? API_URL;
   const url = new URL(path, base);
@@ -81,7 +85,11 @@ async function envoyer(path: string, opts: Options): Promise<Response> {
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && !opts.public) {
       jeton.ecrire(null);
-      if (window.location.pathname !== '/connexion') window.location.assign('/connexion');
+      const cible = window.location.pathname.startsWith('/admin') ? '/admin/connexion' : '/connexion';
+      if (window.location.pathname !== cible) window.location.assign(cible);
+    }
+    if (res.status === 403 && data?.code === MDP_A_CHANGER && window.location.pathname !== PAGE_MOT_DE_PASSE) {
+      window.location.assign(PAGE_MOT_DE_PASSE);
     }
     throw new ApiError(data?.message || 'Une erreur est survenue.', res.status, data?.code);
   }
