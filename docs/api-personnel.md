@@ -138,3 +138,28 @@ Réponse de la désactivation :
 
 - Le matricule n'est pas demandé pour le personnel : les organisateurs étudiants de l'UPB ne sont pas vérifiés auprès de l'API des PCO.
 - Une personne sans compte (`avec_compte: false`) ne peut pas se connecter : elle ne voit pas « mon badge » en ligne, elle n'a que l'e-mail.
+
+## Droit de modification (deux personnes par comité)
+
+Script à lancer d'abord dans Supabase : `database/personnel/droit_modification.sql`.
+
+| Comité | Personnes pouvant modifier |
+|---|---|
+| PCO | 2 au maximum |
+| Responsables de catégorie | 2 par catégorie |
+| Responsables de commission | 2 par commission |
+| Comité technique (`super_user`, commission `technique`) | sans limite ; le `super_user` a toujours le droit |
+
+Les autres membres consultent. Désactiver un rôle retire le droit.
+
+`POST /api/personnel/{id_role}/droit-modification` avec `{ "autoriser": true }`, réservé au comité technique.
+Erreurs : `champ_invalide`, `role_sans_objet` (400), `acces_refuse` (403), `role_introuvable` (404),
+`limite_modification`, `role_inactif` (409).
+
+`GET /api/personnel` renvoie `peut_modifier` sur chaque ligne. `GET /api/droits` renvoie `personnel_gerer` (voir),
+`personnel_modifier`, `attribuer_modification`, `equipes_modifier` et `categories_modifiables` (`null` = toutes).
+
+Effet actuel : créer, retirer et réactiver du personnel (PCO), décider les bénévoles (commission logistique).
+La validation des équipes est encore gérée par le service Python avec sa clé d'administration : ce droit ne s'y
+applique pas tant que ce service ne le contrôle pas.
+

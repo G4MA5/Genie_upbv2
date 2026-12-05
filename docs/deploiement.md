@@ -12,26 +12,19 @@ peuvent pas être simplement retirés du commit : le suivi des équipes est affi
 
 ## 1. Backend
 
+La branche `divine-admin-back` est déjà commitée et poussée. Il reste à ajouter la
+vérification de production et ce guide :
+
 ```powershell
 cd "C:\Users\HP\Desktop\GAMA_LABS\genie upb\backend\genieupb-backend"
 ```
 
 ```powershell
-git switch -c divine-admin-back
+git add .github/workflows/verification-production.yml docs/deploiement.md
 ```
 
 ```powershell
-git add .github .env.example lib/auth.js lib/emails.js lib/permissions.js lib/motDePasse.js lib/personnel.js lib/suivi.js src/app/api/connexion src/app/api/forgot src/app/api/reset src/app/api/droits src/app/api/mot-de-passe src/app/api/personnel src/app/api/suivi docs/api-personnel.md docs/api-suivi-equipes.md docs/deploiement.md
-```
-
-```powershell
-git status
-```
-
-Ne doivent PAS être ajoutés : `.env`, `.env.local`, `package-lock.json`, `database/`, bénévoles, `dev`, `mock-pco`.
-
-```powershell
-git commit -m "Personnel, mot de passe provisoire, suivi des equipes et CI"
+git commit -m "CI/CD : verification apres mise en production"
 ```
 
 ```powershell
@@ -49,12 +42,18 @@ git switch -c divine-admin-front
 ```
 
 ```powershell
-git add .github vercel.json pnpm-workspace.yaml src
+git add -u
+```
+
+```powershell
+git add .github src/components/admin src/components/ui/EnteteAdmin.tsx src/components/ui/EtatRequete.tsx src/pages/admin/PersonnelAdmin.tsx src/pages/admin/BadgesAdmin.tsx src/pages/publique/Connexion.tsx src/pages/publique/ResetMotDePasse.tsx src/pages/publique/MotDePasseProvisoire.tsx src/services/badges.ts src/services/cache.ts src/services/donneesAdmin.ts src/services/droits.ts src/services/personnel.ts src/services/suivi.ts
 ```
 
 ```powershell
 git status
 ```
+
+Les fichiers bénévoles et `DOCUMENTATION_API_FRONT.md` restent non suivis.
 
 ```powershell
 git commit -m "Administration : connexion du personnel, personnel, badges, suivi des equipes et CI"
@@ -71,7 +70,11 @@ Sur GitHub, ouvrir deux pull requests :
 - `divine-admin-back` vers `genie-backend`
 - `divine-admin-front` vers `genie-frontend`
 
+- https://github.com/G4MA5/Genie_upbv2/compare/genie-backend...divine-admin-back?expand=1
+- https://github.com/G4MA5/Genie_upbv2/compare/genie-frontend...divine-admin-front?expand=1
+
 Attendre que les contrôles passent au vert. Ne pas fusionner avant l'étape 4.
+Fusionner le backend d'abord, vérifier, puis le frontend.
 
 ## 4. Réglages en ligne (avant la fusion)
 
@@ -84,10 +87,12 @@ Backend, projet Vercel `genie-upb-edition3` (Settings, Environment Variables) :
 | `EQUIPES_API_URL` | `https://genie-upb-edition3.vercel.app` |
 | `ADMIN_API_KEY` | la même clé que celle du service Python |
 
-Vérifier que `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BADGES_SERVICE_URL` et `BADGES_SERVICE_KEY` sont présents.
+Vérifier que `BREVO_API_KEY` et `BREVO_SENDER_EMAIL` sont présents. `BADGES_SERVICE_URL` et
+`BADGES_SERVICE_KEY` ne servent que si les badges tournent sur un serveur séparé.
 Settings, Functions, Function Region : Stockholm (`arn1`).
 
-Service des badges (Render) : même `FRONT_ORIGINS`.
+Au 4 décembre 2026, les badges répondent sur le projet Vercel ci-dessus et les adresses
+Render d'exemple n'existent pas. Si un serveur Render séparé est utilisé, y mettre le même `FRONT_ORIGINS`.
 
 Supabase, Authentication, URL Configuration, Redirect URLs : ajouter
 `https://admin.le-genie-upb.com/reset-password`.
@@ -99,7 +104,9 @@ Base de données : si les rôles ne sont pas encore en place en production, exé
 
 1. Projet Vercel du frontend : Settings, Domains, ajouter `admin.le-genie-upb.com`.
 2. Chez le registraire du domaine : créer l'enregistrement CNAME `admin` avec la valeur affichée par Vercel.
-3. Variables du frontend : `VITE_API_URL=https://genie-upb-edition3.vercel.app` et `VITE_BADGES_URL` (adresse Render).
+3. Variables du frontend : `VITE_API_URL`, `VITE_BADGES_URL` et `VITE_EQUIPES_API_URL`,
+   toutes à `https://genie-upb-edition3.vercel.app` (autre adresse pour les badges seulement s'ils
+   sont sur un serveur séparé).
    Elles sont lues au build : redéployer après toute modification.
 
 C'est la même application que le site principal. `vercel.json` renvoie la racine du
@@ -108,11 +115,13 @@ sous-domaine vers `/admin/connexion`. La session est propre au sous-domaine.
 ## 6. CI/CD
 
 - CI : `.github/workflows/ci-backend.yml` et `ci-frontend.yml` se lancent sur les pull requests et les push.
-- CD : Vercel et Render redéploient après fusion, s'ils sont reliés au dépôt. Vérifier la branche de
-  production de chacun (`genie-backend` pour l'API et les badges, `genie-frontend` pour le site).
+- CD : Vercel redéploie après fusion s'il est relié au dépôt `G4MA5/Genie_upbv2`. Vérifier dans
+  chaque projet (Settings, Git) le dépôt et la branche de production : `genie-backend` pour l'API,
+  `genie-frontend` pour le site.
+- `verification-production.yml` contrôle les adresses publiques après chaque mise en production.
 - GitHub, Settings, Branches : protéger `genie-backend` et `genie-frontend`, exiger une pull request
   et la réussite des contrôles (droits d'administration du dépôt nécessaires).
-- Render : Settings, Auto-Deploy, choisir "After CI Checks Pass".
+- Si Render est utilisé : Settings, Auto-Deploy, "After CI Checks Pass".
 
 La CI vérifie la construction et l'absence de fichier `.env`. Elle ne lance pas encore de tests automatiques.
 

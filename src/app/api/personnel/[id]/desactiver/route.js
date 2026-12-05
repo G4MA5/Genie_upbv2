@@ -11,7 +11,7 @@ import { desactiverRole } from "@/lib/personnel";
 // POST /api/badges/{id}/desactiver (comité technique).
 export const POST = route(async ({ req, params }) => {
   const ctx = await contexteUtilisateur(req);
-  exiger(peutCreerPersonnel(ctx), "Seuls les PCO et le comité technique peuvent retirer un rôle.");
+  exiger(peutCreerPersonnel(ctx), "Vous n'avez pas le droit de retirer un rôle.");
   limiter(`personnel-role:${ctx.user.id}`, 60, 10 * 60_000);
 
   const { id } = await params;

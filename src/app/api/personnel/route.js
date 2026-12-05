@@ -1,7 +1,7 @@
 import { route, preflight } from "@/lib/http";
 import { limiter } from "@/lib/rateLimit";
 import { contexteUtilisateur } from "@/lib/auth";
-import { peutCreerPersonnel, exiger } from "@/lib/permissions";
+import { peutCreerPersonnel, peutVoirPersonnel, exiger } from "@/lib/permissions";
 import { valideEntier } from "@/lib/validation";
 import { creerPersonnel, listerPersonnel } from "@/lib/personnel";
 
@@ -14,7 +14,7 @@ import { creerPersonnel, listerPersonnel } from "@/lib/personnel";
 // Voir docs/api-personnel.md.
 export const POST = route(async ({ req, lireJson }) => {
   const ctx = await contexteUtilisateur(req);
-  exiger(peutCreerPersonnel(ctx), "Seuls les PCO et le comité technique peuvent créer du personnel.");
+  exiger(peutCreerPersonnel(ctx), "Vous n'avez pas le droit de créer du personnel.");
   limiter(`personnel-creer:${ctx.user.id}`, 60, 10 * 60_000);
 
   const corps = await lireJson();
@@ -24,7 +24,7 @@ export const POST = route(async ({ req, lireJson }) => {
 // Liste du personnel : ?role=jure&q=kone&actif=true&page=1&limite=50
 export const GET = route(async ({ req }) => {
   const ctx = await contexteUtilisateur(req);
-  exiger(peutCreerPersonnel(ctx), "Seuls les PCO et le comité technique peuvent voir le personnel.");
+  exiger(peutVoirPersonnel(ctx), "Seuls les PCO et le comité technique peuvent voir le personnel.");
 
   const sp = new URL(req.url).searchParams;
   const resultat = await listerPersonnel({

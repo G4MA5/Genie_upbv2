@@ -1,0 +1,36 @@
+name: Verification production backend
+
+# Controle automatique apres chaque mise en production (Vercel signale ses
+# deploiements a GitHub). Un echec signifie : revenir au deploiement precedent.
+on:
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  verifier:
+    name: Les API repondent
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      startsWith(github.event.deployment_status.environment, 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          echec=0
+          verifier() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 10 --retry-all-errors -m 60 "$2")
+            if [ "$code" = "$1" ]; then echo "OK  $code $2"; else echo "KO  $code (attendu $1) $2"; echec=1; fi
+          }
+          API=https://genie-upb-edition3.vercel.app
+          verifier 200 "$API/api/sante"
+          verifier 200 "$API/api/referentiel"
+          verifier 401 "$API/api/droits"
+          verifier 401 "$API/api/badges"
+          if curl -s -i -m 60 -X OPTIONS -H 'Origin: https://admin.le-genie-upb.com' -H 'Access-Control-Request-Method: POST' "$API/api/connexion" \
+            | grep -qi '^access-control-allow-origin: https://admin.le-genie-upb.com'; then
+            echo "OK  le sous-domaine admin est autorise"
+          else
+            echo "KO  ajouter https://admin.le-genie-upb.com a FRONT_ORIGINS"; echec=1
+          fi
+          exit $echec
