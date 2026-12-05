@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, jeton } from './api';
 
 export interface Droits {
-  roles: { role: string; id_categorie: number | null; commission: string | null }[];
+  roles: { role: string; id_categorie: number | null; commission: string | null; peut_modifier: boolean }[];
   comite_technique: boolean;
   pco: boolean;
   resp_logistique: boolean;
   personnel_creer: boolean;
+  /** Consulter la page Personnel. */
   personnel_gerer: boolean;
+  /** Creer, desactiver et reactiver du personnel. */
+  personnel_modifier: boolean;
+  /** Designer qui peut modifier dans les comites. */
+  attribuer_modification: boolean;
   creer_comite_technique: boolean;
   badges_voir_tous: boolean;
   badges_voir_benevoles: boolean;
@@ -19,6 +24,9 @@ export interface Droits {
   equipes_suivre: boolean;
   /** null = toutes les categories. */
   categories_suivies: number[] | null;
+  equipes_modifier: boolean;
+  /** null = toutes les categories. */
+  categories_modifiables: number[] | null;
 }
 
 export interface Moi {

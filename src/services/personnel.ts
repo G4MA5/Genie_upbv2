@@ -16,6 +16,9 @@ export const LIBELLES_ROLES: Record<string, string> = {
   benevole: 'Bénévole',
 };
 
+/** Roles des comites, pour lesquels le droit de modifier s'attribue. */
+export const ROLES_COMITE: readonly string[] = ['pco', 'resp_categorie', 'resp_commission'];
+
 export const COMMISSIONS = ['securite', 'technique', 'logistique', 'communication'] as const;
 
 export const LIBELLES_COMMISSIONS: Record<string, string> = {
@@ -31,6 +34,7 @@ export interface LignePersonnel {
   id_categorie: number | null;
   commission: string | null;
   actif: boolean;
+  peut_modifier: boolean;
   /** Type du badge actif de la personne, ou null si elle n'en a pas. */
   badge_actif: string | null;
   personne: { id: number; nom?: string; prenom?: string; email?: string };
@@ -44,6 +48,8 @@ export const personnelApi = {
     api<{ total: number; page: number; limite: number; personnel: LignePersonnel[] }>('/api/personnel', { query: q }),
   desactiver: (idRole: number) =>
     api<{ message: string }>(`/api/personnel/${idRole}/desactiver`, { method: 'POST', body: {} }),
+  droitModification: (idRole: number, autoriser: boolean) =>
+    api<{ message: string }>(`/api/personnel/${idRole}/droit-modification`, { method: 'POST', body: { autoriser } }),
   reactiver: (idRole: number) =>
     api<{ message: string }>(`/api/personnel/${idRole}/reactiver`, { method: 'POST', body: {} }),
 };
