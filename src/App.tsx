@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ScrollToTop } from './components/layout/ScrollToTop';
+import { SeparationDomaines } from './components/layout/SeparationDomaines';
 import { PrototypeNavDrawer } from './components/dev/PrototypeNavDrawer';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { PageLoader } from './components/ui/PageLoader';
@@ -68,6 +69,7 @@ const MotDePasseProvisoire = lazy(() => import('./pages/publique/MotDePasseProvi
 export default function App() {
   return (
     <Router>
+      <SeparationDomaines>
       <ScrollToTop />
       <Toaster position="top-right" />
       {/* Menu dev prototype masqué par défaut (activable via ?dev=1 ou ?proto=1 dans l'URL) */}
@@ -153,6 +155,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ErrorBoundary>
+      </SeparationDomaines>
     </Router>
   );
 }
