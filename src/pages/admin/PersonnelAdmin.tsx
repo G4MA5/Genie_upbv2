@@ -4,7 +4,7 @@ import { messageBackend, useDroits } from '../../services/droits';
 import { suiviApi } from '../../services/suivi';
 import { PageReservee } from '../../components/admin/GardeAdmin';
 import {
-  COMMISSIONS, LIBELLES_COMMISSIONS, LIBELLES_ROLES, LignePersonnel, personnelApi, ROLES_PERSONNEL,
+  COMMISSIONS, LIBELLES_COMMISSIONS, LIBELLES_ROLES, LignePersonnel, personnelApi, ROLES_COMITE, ROLES_PERSONNEL,
 } from '../../services/personnel';
 import { Chargement, Erreur, Succes } from '../../components/ui/EtatRequete';
 import EnteteResponsable from '../../components/admin/EnteteResponsable';
@@ -20,7 +20,7 @@ const ROLES_SANS_COMPTE_POSSIBLE = ['formateur', 'encadreur', 'jure', 'partenair
 const ROLES_CATEGORIE_OBLIGATOIRE = ['resp_categorie'];
 const ROLES_CATEGORIE_FACULTATIVE = ['jure', 'formateur', 'encadreur'];
 
-/** Administration du personnel : liste, creation, desactivation et reactivation des roles. */
+/** Administration du personnel : liste, creation, desactivation, reactivation et droit de modification. */
 export default function PersonnelAdmin() {
   const { droits, chargement: chargementDroits } = useDroits();
 
@@ -60,6 +60,10 @@ export default function PersonnelAdmin() {
 
   // Confirmation de desactivation
   const [aDesactiver, setADesactiver] = useState<LignePersonnel | null>(null);
+
+  // Confirmation du droit de modification
+  const [aDesigner, setADesigner] = useState<LignePersonnel | null>(null);
+  const [designation, setDesignation] = useState(false);
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -146,6 +150,28 @@ export default function PersonnelAdmin() {
     }
   };
 
+  const changerDroit = async (l: LignePersonnel) => {
+    setErreur(null);
+    setSucces(null);
+    setAlerte(null);
+    setDesignation(true);
+    try {
+      const r = await personnelApi.droitModification(l.id_role, !l.peut_modifier);
+      setSucces(r.message);
+    } catch (err) {
+      setAlerte(messageBackend(err));
+    } finally {
+      setDesignation(false);
+      setADesigner(null);
+      charger();
+    }
+  };
+
+  // Confort d'affichage : le serveur recontrole chaque droit
+  const peutModifier = droits.personnel_modifier === true;
+  const peutAttribuer = droits.attribuer_modification === true;
+  const colonnes = peutModifier ? 5 : 4;
+
   const pages = Math.max(1, Math.ceil(total / LIMITE));
   const catObligatoire = ROLES_CATEGORIE_OBLIGATOIRE.includes(f.role);
   const catFacultative = ROLES_CATEGORIE_FACULTATIVE.includes(f.role);
@@ -161,13 +187,17 @@ export default function PersonnelAdmin() {
       <main className="mx-auto mt-[58px] w-full max-w-[1550px] lg:mt-[62px]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-[32px] font-black leading-[1.16] tracking-[-0.035em] text-[#0E1E4A] sm:text-[40px] lg:text-[46px]">Personnel</h1>
-        <button
-          type="button"
-          onClick={() => { setOuvert(true); setErreurForm(null); }}
-          className="min-h-[52px] rounded-full bg-[#0E1E4A] px-[28px] text-[16px] font-extrabold text-white transition-colors hover:bg-[#1D3573]"
-        >
-          Ajouter du personnel
-        </button>
+        {peutModifier ? (
+          <button
+            type="button"
+            onClick={() => { setOuvert(true); setErreurForm(null); }}
+            className="min-h-[52px] rounded-full bg-[#0E1E4A] px-[28px] text-[16px] font-extrabold text-white transition-colors hover:bg-[#1D3573]"
+          >
+            Ajouter du personnel
+          </button>
+        ) : (
+          <Badge variant="neutral">Consultation seule</Badge>
+        )}
       </div>
 
       <section className="mt-[27px] mb-6 rounded-[22px] border border-slate-100 bg-white p-4 shadow-sm sm:p-6">
@@ -201,13 +231,14 @@ export default function PersonnelAdmin() {
               <tr className="bg-[#F6F7FA] text-left text-[11px] font-black uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-3">Personne</th>
                 <th className="px-4 py-3">Rôle</th>
+                <th className="px-4 py-3">Peut modifier</th>
                 <th className="px-4 py-3">Badge</th>
-                <th className="px-4 py-3" />
+                {peutModifier && <th className="px-4 py-3" />}
               </tr>
             </thead>
             <tbody>
               {lignes.length === 0 && (
-                <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">Aucun résultat.</td></tr>
+                <tr><td colSpan={colonnes} className="px-4 py-8 text-center text-slate-400">Aucun résultat.</td></tr>
               )}
               {lignes.map((l) => (
                 <tr key={l.id_role} className="border-t border-slate-100">
@@ -221,15 +252,37 @@ export default function PersonnelAdmin() {
                     {l.id_categorie != null && <span className="text-xs text-slate-400"> · {titreCategorie(l.id_categorie)}</span>}
                   </td>
                   <td className="px-4 py-3">
-                    {l.badge_actif ? <Badge variant="green">Actif</Badge> : <Badge variant="neutral">Aucun badge actif</Badge>}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {l.actif ? (
-                      <Button variant="outline" size="sm" onClick={() => setADesactiver(l)}>Désactiver</Button>
-                    ) : (
-                      <Button variant="outline" size="sm" onClick={() => changerEtat(l, true)}>Réactiver</Button>
+                    {l.role === 'super_user' && 'Toujours'}
+                    {ROLES_COMITE.includes(l.role) && (
+                      <div className="flex items-center gap-2">
+                        {peutAttribuer && l.actif && (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={l.peut_modifier}
+                            aria-label={`Peut modifier : ${l.personne.prenom} ${l.personne.nom}`}
+                            onClick={() => setADesigner(l)}
+                            className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${l.peut_modifier ? 'bg-[#0E1E4A]' : 'bg-slate-300'}`}
+                          >
+                            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${l.peut_modifier ? 'left-[22px]' : 'left-0.5'}`} />
+                          </button>
+                        )}
+                        <span>{l.peut_modifier ? 'Oui' : 'Non'}</span>
+                      </div>
                     )}
                   </td>
+                  <td className="px-4 py-3">
+                    {l.badge_actif ? <Badge variant="green">Actif</Badge> : <Badge variant="neutral">Aucun badge actif</Badge>}
+                  </td>
+                  {peutModifier && (
+                    <td className="px-4 py-3 text-right">
+                      {l.actif ? (
+                        <Button variant="outline" size="sm" onClick={() => setADesactiver(l)}>Désactiver</Button>
+                      ) : (
+                        <Button variant="outline" size="sm" onClick={() => changerEtat(l, true)}>Réactiver</Button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -247,7 +300,7 @@ export default function PersonnelAdmin() {
 
       </main>
 
-      <Modal isOpen={ouvert} onClose={() => setOuvert(false)} title="Ajouter du personnel">
+      <Modal isOpen={ouvert && peutModifier} onClose={() => setOuvert(false)} title="Ajouter du personnel">
         <form onSubmit={creer} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Nom" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} required />
@@ -296,6 +349,23 @@ export default function PersonnelAdmin() {
           {erreurForm && <Erreur message={erreurForm} />}
           <Button type="submit" fullWidth disabled={envoi || (catObligatoire && !categories?.length)}>{envoi ? 'Création...' : 'Créer'}</Button>
         </form>
+      </Modal>
+
+      <Modal isOpen={!!aDesigner} onClose={() => setADesigner(null)} title={aDesigner?.peut_modifier ? 'Retirer le droit de modifier ?' : 'Donner le droit de modifier ?'}>
+        {aDesigner && (
+          <div className="space-y-4">
+            <p>
+              <b>{aDesigner.personne.prenom} {aDesigner.personne.nom}</b> ({LIBELLES_ROLES[aDesigner.role] ?? aDesigner.role}){' '}
+              {aDesigner.peut_modifier ? 'ne pourra plus que consulter.' : 'pourra modifier, et plus seulement consulter.'}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="ghost" fullWidth onClick={() => setADesigner(null)}>Annuler</Button>
+              <Button fullWidth disabled={designation} onClick={() => changerDroit(aDesigner)}>
+                {designation ? 'Enregistrement...' : 'Confirmer'}
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       <Modal isOpen={!!aDesactiver} onClose={() => setADesactiver(null)} title="Désactiver ce rôle ?">
