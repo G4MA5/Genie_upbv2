@@ -9,7 +9,7 @@ import { reactiverRole } from "@/lib/personnel";
 // rôle). Réservé aux PCO et au comité technique.
 export const POST = route(async ({ req, params }) => {
   const ctx = await contexteUtilisateur(req);
-  exiger(peutCreerPersonnel(ctx), "Seuls les PCO et le comité technique peuvent réactiver un rôle.");
+  exiger(peutCreerPersonnel(ctx), "Vous n'avez pas le droit de réactiver un rôle.");
   limiter(`personnel-role:${ctx.user.id}`, 60, 10 * 60_000);
 
   const { id } = await params;
