@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { initiales, PAS_DISPONIBLE, useSuivi } from "../../../services/donneesAdmin";
+import { Pagination, usePagination } from "../../../components/ui/Pagination";
 
 // ======================================
 // TYPES
@@ -55,6 +56,8 @@ export default function AssiduiteFormations() {
               .toLocaleLowerCase("fr")
               .includes(recherche.toLocaleLowerCase("fr"))
           );
+
+  const pagination = usePagination(equipesFiltrees, `${recherche}|${filtre}`);
 
   return (
     <div className="mx-auto mt-[32px] w-full max-w-[1550px] pb-10 text-[#0E1E4A]">
@@ -228,7 +231,7 @@ export default function AssiduiteFormations() {
             </thead>
 
             <tbody>
-              {equipesFiltrees.map((equipe) => {
+              {pagination.visibles.map((equipe) => {
                 return (
                   <tr
                     key={equipe.id}
@@ -296,7 +299,7 @@ export default function AssiduiteFormations() {
         {/* CARTES MOBILE */}
 
         <div className="mt-5 space-y-3 lg:hidden">
-          {equipesFiltrees.map((equipe) => {
+          {pagination.visibles.map((equipe) => {
             return (
               <article
                 key={equipe.id}
@@ -354,6 +357,8 @@ export default function AssiduiteFormations() {
                 : "Aucune équipe ne correspond aux filtres."}
           </p>
         )}
+
+        <Pagination page={pagination.page} pages={pagination.pages} onPage={pagination.allerPage} />
       </section>
     </div>
   );

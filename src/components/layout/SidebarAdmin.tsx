@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -17,6 +18,7 @@ import {
 
 import { jeton } from "../../services/api";
 import { deconnecter, useDroits } from "../../services/droits";
+import { Confirmation } from "../ui/Confirmation";
 import { dateLongue, useReferentiel } from "../../services/donneesAdmin";
 import logoUpb from "../../assets/images/logo_genie_upb.webp";
 
@@ -66,8 +68,10 @@ export default function SidebarAdmin({
   const { droits } = useDroits();
   const cloture = dateLongue(useReferentiel().donnees?.inscriptions_cloture);
   const navigate = useNavigate();
+  const [aConfirmer, setAConfirmer] = useState(false);
 
   const seDeconnecter = () => {
+    setAConfirmer(false);
     deconnecter();
     onClose();
     navigate("/admin/connexion", { replace: true });
@@ -277,7 +281,7 @@ export default function SidebarAdmin({
         {jeton.lire() && (
           <button
             type="button"
-            onClick={seDeconnecter}
+            onClick={() => setAConfirmer(true)}
             className="mt-[18px] flex h-[48px] shrink-0 items-center gap-[15px] rounded-[20px] px-[18px] text-[15px] font-semibold text-[#283657] hover:bg-white/70 cursor-pointer"
           >
             <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl bg-[#E8ECF5] text-[#213765]">
@@ -286,6 +290,16 @@ export default function SidebarAdmin({
             Se déconnecter
           </button>
         )}
+
+        <Confirmation
+          ouverte={aConfirmer}
+          titre="Se déconnecter ?"
+          libelle="Se déconnecter"
+          onAnnuler={() => setAConfirmer(false)}
+          onConfirmer={seDeconnecter}
+        >
+          <p>Il faudra saisir à nouveau votre e-mail et votre mot de passe.</p>
+        </Confirmation>
 
         {/* PARTIE INFÉRIEURE */}
         <div className="mt-auto shrink-0 pt-10">

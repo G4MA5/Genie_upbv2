@@ -12,7 +12,7 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Modal } from '../../components/ui/Modal';
 
-const LIMITE = 50;
+const LIMITE = 20;
 
 /** Administration des badges : liste filtrable, apercu, telechargement groupe, desactivation, reemission. */
 export default function BadgesAdmin() {
@@ -110,7 +110,8 @@ export default function BadgesAdmin() {
       setADesactiver(null);
       setMotif('');
       setSucces('Badge désactivé.');
-      charger();
+      if (etat === 'actif' && badges.length === 1 && page > 1) setPage(page - 1);
+      else charger();
     } catch (e) {
       setErreurAction(messageErreur(e));
     } finally {
