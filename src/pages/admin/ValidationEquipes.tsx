@@ -16,6 +16,7 @@ import {
 
 import { PageLoader } from "../../components/ui/PageLoader";
 import { Erreur } from "../../components/ui/EtatRequete";
+import { Pagination, usePagination } from "../../components/ui/Pagination";
 import { messageBackend } from "../../services/droits";
 import { estIncompleteAvecPlaces, EtatEquipe } from "../../services/suivi";
 import {
@@ -163,6 +164,11 @@ export default function ValidationEquipes() {
 
     return rechercheOK && statutOK && categorieOK && placesOK;
   });
+
+  const pagination = usePagination(
+    equipesFiltrees,
+    `${recherche}|${statut}|${categorie}|${placesLibres}`
+  );
 
   // VALIDATION ET REJET : pas encore disponibles depuis le site
 
@@ -456,7 +462,7 @@ export default function ValidationEquipes() {
             </thead>
 
             <tbody>
-              {equipesFiltrees.map((equipe) => (
+              {pagination.visibles.map((equipe) => (
                 <tr
                   key={equipe.id}
                   className="border-t border-slate-100 transition hover:bg-slate-50"
@@ -550,7 +556,7 @@ export default function ValidationEquipes() {
         {/* CARTES MOBILE / TABLETTE */}
 
         <div className="space-y-3 p-3 lg:hidden">
-          {equipesFiltrees.map((equipe) => (
+          {pagination.visibles.map((equipe) => (
             <article
               key={equipe.id}
               className="rounded-2xl border border-slate-200 p-4"
@@ -642,6 +648,8 @@ export default function ValidationEquipes() {
             </p>
           </div>
         )}
+
+        <Pagination page={pagination.page} pages={pagination.pages} onPage={pagination.allerPage} />
 
       </section>
 

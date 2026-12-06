@@ -9,13 +9,14 @@ import {
 import { Chargement, Erreur, Succes } from '../../components/ui/EtatRequete';
 import EnteteResponsable from '../../components/admin/EnteteResponsable';
 import { useRessource } from '../../services/cache';
+import { Confirmation } from '../../components/ui/Confirmation';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Modal } from '../../components/ui/Modal';
 
-const LIMITE = 50;
+const LIMITE = 20;
 const ROLES_SANS_COMPTE_POSSIBLE = ['formateur', 'encadreur', 'jure', 'partenaire'];
 const ROLES_CATEGORIE_OBLIGATOIRE = ['resp_categorie'];
 const ROLES_CATEGORIE_FACULTATIVE = ['jure', 'formateur', 'encadreur'];
@@ -60,6 +61,8 @@ export default function PersonnelAdmin() {
 
   // Confirmation de desactivation
   const [aDesactiver, setADesactiver] = useState<LignePersonnel | null>(null);
+  const [aReactiver, setAReactiver] = useState<LignePersonnel | null>(null);
+  const [etatEnCours, setEtatEnCours] = useState(false);
 
   // Confirmation du droit de modification
   const [aDesigner, setADesigner] = useState<LignePersonnel | null>(null);
@@ -139,14 +142,19 @@ export default function PersonnelAdmin() {
     setErreur(null);
     setSucces(null);
     setAlerte(null);
+    setEtatEnCours(true);
     try {
       const r = activer ? await personnelApi.reactiver(l.id_role) : await personnelApi.desactiver(l.id_role);
       setSucces(r.message);
-      setADesactiver(null);
-      charger();
+      // La ligne quitte la liste filtree : on ne reste pas sur une page devenue vide.
+      if (lignes.length === 1 && page > 1) setPage(page - 1);
+      else charger();
     } catch (err) {
-      setADesactiver(null);
       setAlerte(messageBackend(err));
+    } finally {
+      setEtatEnCours(false);
+      setADesactiver(null);
+      setAReactiver(null);
     }
   };
 
@@ -279,7 +287,7 @@ export default function PersonnelAdmin() {
                       {l.actif ? (
                         <Button variant="outline" size="sm" onClick={() => setADesactiver(l)}>Désactiver</Button>
                       ) : (
-                        <Button variant="outline" size="sm" onClick={() => changerEtat(l, true)}>Réactiver</Button>
+                        <Button variant="outline" size="sm" onClick={() => setAReactiver(l)}>Réactiver</Button>
                       )}
                     </td>
                   )}
@@ -377,11 +385,29 @@ export default function PersonnelAdmin() {
             </p>
             <div className="flex gap-2">
               <Button variant="ghost" fullWidth onClick={() => setADesactiver(null)}>Annuler</Button>
-              <Button variant="danger" fullWidth onClick={() => changerEtat(aDesactiver, false)}>Désactiver</Button>
+              <Button variant="danger" fullWidth disabled={etatEnCours} onClick={() => changerEtat(aDesactiver, false)}>
+                {etatEnCours ? 'En cours...' : 'Désactiver'}
+              </Button>
             </div>
           </div>
         )}
       </Modal>
+
+      <Confirmation
+        ouverte={!!aReactiver}
+        titre="Réactiver ce rôle ?"
+        libelle="Réactiver"
+        enCours={etatEnCours}
+        onAnnuler={() => setAReactiver(null)}
+        onConfirmer={() => { if (aReactiver) changerEtat(aReactiver, true); }}
+      >
+        {aReactiver && (
+          <p>
+            Le rôle <b>{LIBELLES_ROLES[aReactiver.role] ?? aReactiver.role}</b> de{' '}
+            <b>{aReactiver.personne.prenom} {aReactiver.personne.nom}</b> sera de nouveau actif. Le droit de modifier n'est pas rendu automatiquement.
+          </p>
+        )}
+      </Confirmation>
     </div>
   );
 }
