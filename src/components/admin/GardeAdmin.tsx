@@ -7,7 +7,15 @@ import { Chargement, Erreur } from '../ui/EtatRequete';
 
 type Props = {
   /** Sans droit precise : il suffit d'avoir acces a au moins un ecran d'administration. */
-  droit?: 'personnel_gerer' | 'badges_voir_benevoles' | 'equipes_suivre';
+  droit?:
+    | 'personnel_gerer'
+    | 'badges_voir_benevoles'
+    | 'equipes_suivre'
+    | 'benevoles_voir_demandes'
+    | 'benevoles_voir'
+    | 'scan_postes_voir'
+    | 'materiel_voir'
+    | 'formations_voir';
   children: React.ReactNode;
 };
 

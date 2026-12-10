@@ -1,14 +1,16 @@
 import { api } from './api';
 
-// Suivi des equipes par categorie (backend Next.js, lecture seule).
+// Suivi des equipes par categorie et decisions (backend Next.js).
 
-export type EtatEquipe = 'brouillon' | 'soumise' | 'validee' | 'refusee';
+export type EtatEquipe = 'brouillon' | 'soumise' | 'attente' | 'validee' | 'refusee';
+export type DecisionEquipe = 'valider' | 'refuser' | 'attente';
 
-export const ETATS_EQUIPE: EtatEquipe[] = ['brouillon', 'soumise', 'validee', 'refusee'];
+export const ETATS_EQUIPE: EtatEquipe[] = ['brouillon', 'soumise', 'attente', 'validee', 'refusee'];
 
 export const LIBELLES_ETATS: Record<EtatEquipe, string> = {
   brouillon: 'Brouillon',
   soumise: 'Soumise',
+  attente: 'Liste d’attente',
   validee: 'Validée',
   refusee: 'Refusée',
 };
@@ -19,6 +21,7 @@ export interface CompteurCategorie {
   total: number;
   brouillon: number;
   soumise: number;
+  attente: number;
   validee: number;
   refusee: number;
 }
@@ -69,7 +72,32 @@ export interface ReponseSuivi {
   equipes: EquipeSuivie[];
 }
 
+export interface LigneAffluence {
+  type: string;
+  libelle: string;
+  attendus: number;
+  entres: number;
+  sur_place: number;
+  sortis: number;
+  absents: number;
+}
+
+export interface ReponseAffluence {
+  mis_a_jour_le: string;
+  depuis: string;
+  total: Omit<LigneAffluence, 'type' | 'libelle'>;
+  par_type: LigneAffluence[];
+}
+
 export const suiviApi = {
+  /** Le serveur controle les droits et l'etat de l'equipe ; ses messages de refus s'affichent tels quels. */
+  decider: (id: number, action: DecisionEquipe, motif?: string) =>
+    api<{ etat: EtatEquipe; badges?: number; emails_envoyes?: number }>(`/api/suivi/equipes/${id}/${action}`, {
+      method: 'POST',
+      body: action === 'refuser' ? { motif } : {},
+    }),
+  /** Attendus (badges actifs) face aux entrees et sorties scannees aujourd'hui. */
+  affluence: () => api<ReponseAffluence>('/api/suivi/affluence'),
   equipes: (q: { categorie?: number; etat?: EtatEquipe; q?: string } = {}) =>
     api<ReponseSuivi>('/api/suivi/equipes', { query: q }),
 };

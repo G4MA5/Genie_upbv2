@@ -12,8 +12,10 @@ export default function Connexion() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [hasError, setHasError] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  // Arrivee apres une session perdue : on le dit clairement.
+  const expiree = new URLSearchParams(window.location.search).get('expiree') === '1';
+  const [hasError, setHasError] = useState(expiree);
+  const [errorMsg, setErrorMsg] = useState(expiree ? 'Votre session a expiré. Reconnectez-vous.' : '');
   const [loading, setLoading] = useState(false);
 
   const echec = (message: string) => {
@@ -28,7 +30,7 @@ export default function Connexion() {
     setHasError(false);
     try {
       deconnecter();
-      const res = await api<{ token: string | null; doit_changer_mdp?: boolean }>('/api/connexion', {
+      const res = await api<{ token: string | null; refresh_token?: string | null; expires_at?: number | null; doit_changer_mdp?: boolean }>('/api/connexion', {
         method: 'POST',
         body: { email: email.trim(), password },
         public: true,
@@ -38,18 +40,17 @@ export default function Connexion() {
         return;
       }
       jeton.ecrire(res.token);
+      jeton.ecrireRenouvellement(res.refresh_token, res.expires_at);
       // Mot de passe provisoire : a changer avant tout autre appel
       if (res.doit_changer_mdp) {
         navigate(PAGE_MOT_DE_PASSE, { replace: true });
         return;
       }
       const { droits } = await chargerMoi(true);
-      const page = premierePageAutorisee(droits);
-      if (!page) {
-        deconnecter();
-        echec('Accès réservé.');
-        return;
-      }
+      // Sans page d'administration : un formateur va a son espace, les autres a l'application de scan (le serveur y dit s'ils ont un poste).
+      const versScan = new URLSearchParams(window.location.search).get('suite') === '/scan';
+      const formateur = droits.roles.some((r) => r.role === 'formateur');
+      const page = versScan ? '/scan' : premierePageAutorisee(droits) ?? (formateur ? '/formateur/dashboard' : '/scan');
       toast.success('Connexion réussie !');
       navigate(page, { replace: true });
     } catch (err) {

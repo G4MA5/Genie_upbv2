@@ -26,11 +26,12 @@ import {
 // TYPES
 // ==========================================
 
-type Statut = "Brouillon" | "Soumise" | "Validée" | "Refusée";
+type Statut = "Brouillon" | "Soumise" | "Liste d’attente" | "Validée" | "Refusée";
 
 const statutParEtat: Record<EtatEquipe, Statut> = {
   brouillon: "Brouillon",
   soumise: "Soumise",
+  attente: "Liste d’attente",
   validee: "Validée",
   refusee: "Refusée",
 };
@@ -38,6 +39,7 @@ const statutParEtat: Record<EtatEquipe, Statut> = {
 const statutsDisponibles: Statut[] = [
   "Brouillon",
   "Soumise",
+  "Liste d’attente",
   "Validée",
   "Refusée",
 ];

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ApiError, messageErreur } from '../../services/api';
 import { useDroits } from '../../services/droits';
+import { invaliderCache, useRessource } from '../../services/cache';
 import { PageReservee } from '../../components/admin/GardeAdmin';
 import { badgesApi, LigneBadge, TYPES_BADGE } from '../../services/badges';
 import { Chargement, Erreur, Succes, formaterDate } from '../../components/ui/EtatRequete';
@@ -18,15 +19,11 @@ const LIMITE = 20;
 export default function BadgesAdmin() {
   const { droits, chargement: chargementDroits } = useDroits();
 
-  const [badges, setBadges] = useState<LigneBadge[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [type, setType] = useState('');
   const [etat, setEtat] = useState('actif');
   const [recherche, setRecherche] = useState('');
-  const [chargement, setChargement] = useState(true);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [refuse, setRefuse] = useState(false);
+  const [erreurLocale, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
   const [avertissement, setAvertissement] = useState<string | null>(null);
 
@@ -60,24 +57,18 @@ export default function BadgesAdmin() {
     [type, etat, rechercheEnvoyee]
   );
 
-  const charger = useCallback(async () => {
-    setChargement(true);
-    setErreur(null);
-    try {
-      const r = await badgesApi.lister({ ...filtres(), page, limite: LIMITE });
-      setBadges(r.badges);
-      setTotal(r.total);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 403) setRefuse(true);
-      else setErreur(messageErreur(e));
-    } finally {
-      setChargement(false);
-    }
-  }, [filtres, page]);
-
-  useEffect(() => {
-    if (droits?.badges_voir_benevoles) charger();
-  }, [droits, charger]);
+  // Liste gardee en memoire par filtre : une page deja vue s'affiche tout de suite.
+  const cleListe = droits?.badges_voir_benevoles ? `badges:${JSON.stringify(filtres())}:${page}` : null;
+  const liste = useRessource(cleListe, () => badgesApi.lister({ ...filtres(), page, limite: LIMITE }), 20_000);
+  const badges: LigneBadge[] = liste.donnees?.badges ?? [];
+  const total = liste.donnees?.total ?? 0;
+  const chargement = liste.chargement;
+  const refuse = liste.erreur instanceof ApiError && liste.erreur.status === 403;
+  const erreur = erreurLocale ?? (liste.erreur && !refuse ? messageErreur(liste.erreur) : null);
+  const charger = useCallback(() => {
+    invaliderCache('badges:');
+    liste.recharger();
+  }, [liste.recharger]);
 
   useEffect(() => {
     return () => {

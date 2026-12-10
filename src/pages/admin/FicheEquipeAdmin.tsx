@@ -15,13 +15,15 @@ import {
 import { PageLoader } from "../../components/ui/PageLoader";
 import { Erreur } from "../../components/ui/EtatRequete";
 import { messageBackend } from "../../services/droits";
-import { EtatEquipe } from "../../services/suivi";
+import { DecisionEquipe, EtatEquipe } from "../../services/suivi";
+import { ModaleDecision } from "../../components/admin/ModaleDecision";
 import {
-  DECISION_INDISPONIBLE,
   initiales,
   libelleCategorie,
   dateLongue,
   PAS_DISPONIBLE,
+  useAlerteQuota,
+  useDecisionEquipe,
   useProfil,
   useSuivi,
 } from "../../services/donneesAdmin";
@@ -29,12 +31,14 @@ import {
 type StatutEquipe =
   | "Brouillon"
   | "Soumise"
+  | "Liste d’attente"
   | "Validée"
   | "Refusée";
 
 const statutParEtat: Record<EtatEquipe, StatutEquipe> = {
   brouillon: "Brouillon",
   soumise: "Soumise",
+  attente: "Liste d’attente",
   validee: "Validée",
   refusee: "Refusée",
 };
@@ -44,6 +48,7 @@ const couleursMembres = ["#CE671F", "#3E7CD5", "#009577", "#A74591", "#6A7189"];
 const couleursStatut: Record<StatutEquipe, string> = {
   Brouillon: "bg-[#FBEFD2] text-[#8A5A00]",
   Soumise: "bg-[#E3EAFB] text-[#2153CB]",
+  "Liste d’attente": "bg-[#FFF2CE] text-[#956200]",
   Validée: "bg-[#DFF2E7] text-[#17744B]",
   Refusée: "bg-[#FBE6E3] text-[#C8372D]",
 };
@@ -60,10 +65,12 @@ export default function FicheEquipeAdmin() {
 
   const [recherche, setRecherche] = useState("");
   const [modal, setModal] = useState<
-    "valider" | "refuser" | "attente" | null
+    DecisionEquipe | null
   >(null);
   const [motifRefus, setMotifRefus] = useState("");
-  const [notification, setNotification] = useState("");
+  const [notification, setNotification] = useState<{ ok: boolean; message: string } | null>(null);
+  const { peutDecider, decider, enCours } = useDecisionEquipe(suivi.recharger);
+  const alerteQuota = useAlerteQuota();
 
   if (suivi.chargement) return <PageLoader />;
 
@@ -133,10 +140,15 @@ export default function FicheEquipeAdmin() {
       ? `CRÉÉE LE ${dateLongue(equipe.cree_le).toUpperCase()}`
       : "NON SOUMISE";
 
-  function confirmerDecision() {
+  const droit = peutDecider(equipe.categorie.id);
+  const aTraiter = statut === "Soumise" || statut === "Liste d’attente";
+
+  async function confirmerDecision() {
+    if (!modal || !equipe) return;
+    const r = await decider(equipe, modal, motifRefus.trim());
     setModal(null);
     setMotifRefus("");
-    setNotification(DECISION_INDISPONIBLE);
+    setNotification(r);
   }
 
   return (
@@ -427,7 +439,7 @@ export default function FicheEquipeAdmin() {
           <button
             type="button"
             onClick={() => setModal("valider")}
-            disabled={statut !== "Soumise"}
+            disabled={!droit || !aTraiter}
             className="min-h-[59px] rounded-full bg-[#177A4F] px-[28px] text-[16px] font-extrabold text-white transition hover:bg-[#10653F] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Valider l'équipe
@@ -436,7 +448,7 @@ export default function FicheEquipeAdmin() {
           <button
             type="button"
             onClick={() => setModal("refuser")}
-            disabled={statut !== "Soumise"}
+            disabled={!droit || !(aTraiter || statut === "Validée")}
             className="min-h-[59px] rounded-full border border-[#E12F25] bg-white px-[28px] text-[16px] font-bold text-[#CB2720] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Refuser
@@ -445,7 +457,7 @@ export default function FicheEquipeAdmin() {
           <button
             type="button"
             onClick={() => setModal("attente")}
-            disabled={statut !== "Soumise"}
+            disabled={!droit || statut !== "Soumise"}
             className="min-h-[59px] rounded-full border border-[#0E1E4A] bg-white px-[28px] text-[16px] font-semibold text-[#0E1E4A] transition hover:bg-[#F6F7FA] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Mettre en liste d'attente
@@ -455,15 +467,15 @@ export default function FicheEquipeAdmin() {
         {notification && (
           <div
             role="status"
-            className="mt-5 flex items-center gap-3 rounded-xl bg-[#FBEFD2] p-4 text-sm font-semibold text-[#8A5A00]"
+            className={`mt-5 flex items-center gap-3 rounded-xl p-4 text-sm font-semibold ${notification.ok ? "bg-[#DFF2E7] text-[#17744B]" : "bg-[#FBE6E3] text-[#C8372D]"}`}
           >
             <CircleCheck size={20} />
-            {notification}
+            {notification.message}
 
             <button
               type="button"
               className="ml-auto"
-              onClick={() => setNotification("")}
+              onClick={() => setNotification(null)}
               aria-label="Fermer le message"
             >
               <X size={18} />
@@ -476,115 +488,16 @@ export default function FicheEquipeAdmin() {
       {/* =========== MODALE DE DÉCISION =========== */}
 
       {modal && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0A1430]/65 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setModal(null);
-            }
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="decision-title"
-            className="w-full max-w-[450px] rounded-[25px] bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div
-                className={`flex h-[49px] w-[49px] items-center justify-center rounded-full ${
-                  modal === "valider"
-                    ? "bg-[#E6F5EC] text-[#177A4F]"
-                    : modal === "refuser"
-                      ? "bg-[#FDE8E8] text-[#DC2626]"
-                      : "bg-[#FFF2CE] text-[#956200]"
-                }`}
-              >
-                {modal === "valider" ? (
-                  <CircleCheck size={26} />
-                ) : (
-                  <AlertCircle size={26} />
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                aria-label="Fermer"
-                className="rounded-lg p-2 hover:bg-gray-100"
-              >
-                <X size={21} />
-              </button>
-            </div>
-
-            <h2
-              id="decision-title"
-              className="mt-5 text-[23px] font-black text-[#0E1E4A]"
-            >
-              {modal === "valider"
-                ? "Valider l'équipe"
-                : modal === "refuser"
-                  ? "Refuser la candidature"
-                  : "Mettre en liste d'attente"}
-            </h2>
-
-            <p className="mt-2 text-[14px] text-[#6A7189]">
-              Vous êtes sur le point de modifier le statut
-              de l'équipe <strong>{equipe.nom}</strong>.
-            </p>
-
-            {modal === "refuser" && (
-              <label className="mt-5 block">
-                <span className="mb-2 block text-[14px] font-bold">
-                  Motif du refus
-                </span>
-
-                <textarea
-                  value={motifRefus}
-                  onChange={(event) =>
-                    setMotifRefus(event.target.value)
-                  }
-                  rows={4}
-                  placeholder="Précisez le motif du refus..."
-                  className="w-full resize-none rounded-xl border border-[#DFE3EB] p-3 text-sm outline-none focus:border-[#2F6BF0]"
-                />
-              </label>
-            )}
-
-            <p className="mt-4 text-xs text-[#8793B1]">
-              La validation et le refus ne sont pas encore
-              disponibles : rien ne sera enregistré.
-            </p>
-
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="rounded-xl bg-[#F2F4F8] px-5 py-3 text-sm font-bold"
-              >
-                Annuler
-              </button>
-
-              <button
-                type="button"
-                onClick={confirmerDecision}
-                disabled={
-                  modal === "refuser" &&
-                  !motifRefus.trim()
-                }
-                className={`rounded-xl px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40 ${
-                  modal === "valider"
-                    ? "bg-[#177A4F]"
-                    : modal === "refuser"
-                      ? "bg-[#DC2626]"
-                      : "bg-[#0E1E4A]"
-                }`}
-              >
-                Confirmer
-              </button>
-            </div>
-          </section>
-        </div>
+        <ModaleDecision
+          action={modal}
+          equipe={equipe.nom}
+          motif={motifRefus}
+          alerte={alerteQuota(equipe.categorie.id)}
+          onMotif={setMotifRefus}
+          enCours={enCours}
+          onAnnuler={() => setModal(null)}
+          onConfirmer={confirmerDecision}
+        />
       )}
 
     </div>

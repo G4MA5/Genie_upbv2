@@ -280,10 +280,11 @@ export default function SoumissionDossier() {
               </button>
             )}
 
-            {equipe.etat === 'soumise' || equipe.etat === 'validee' ? (
+            {equipe.etat === 'soumise' || equipe.etat === 'attente' || equipe.etat === 'validee' ? (
               <div className="w-full p-4 px-5 rounded-[18px] bg-[#EBFBF2] text-[#17744B] font-bold text-[15px]">
-                Équipe {LIBELLE_ETAT[equipe.etat].toLowerCase()} le{' '}
+                Équipe {equipe.etat === 'validee' ? 'validée' : 'soumise'} le{' '}
                 {dateLongue(equipe.etat === 'validee' ? equipe.validee_le : equipe.soumise_le, true)}.
+                {equipe.etat === 'attente' ? ' Elle est en liste d’attente.' : ''}
               </div>
             ) : equipe.est_chef ? (
               <>

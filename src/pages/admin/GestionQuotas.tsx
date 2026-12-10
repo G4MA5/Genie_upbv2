@@ -9,7 +9,8 @@ import {
 
 import { Erreur } from "../../components/ui/EtatRequete";
 import { messageBackend } from "../../services/droits";
-import { PAS_DISPONIBLE, useProfil, useSuivi } from "../../services/donneesAdmin";
+import { Link } from "react-router-dom";
+import { chefDe, dateCourte, libelleCategorie, useProfil, useReferentiel, useSuivi } from "../../services/donneesAdmin";
 
 // ==========================================
 // COMPOSANT PRINCIPAL
@@ -24,10 +25,26 @@ export default function GestionQuotas() {
   const suivi = useSuivi();
   const profil = useProfil();
 
-  // Seules les equipes validees sont connues : le quota et la liste d'attente ne le sont pas.
-  const validees = suivi.donnees
-    ? String(suivi.donnees.categories.reduce((n, c) => n + c.validee, 0))
-    : "–";
+  // Places par categorie : donnees par le service des inscriptions, absentes tant qu'elles ne sont pas decidees.
+  const referentiel = useReferentiel().donnees;
+  const categories = suivi.donnees?.categories ?? [];
+  const placesDe = (titre: string) =>
+    referentiel?.concours.find((c) => libelleCategorie(c.categorie) === libelleCategorie(titre))?.max_equipes ?? null;
+  const toutesConnues = categories.length > 0 && categories.every((c) => placesDe(c.titre) !== null);
+  const placesTotales = toutesConnues ? String(categories.reduce((n, c) => n + (placesDe(c.titre) ?? 0), 0)) : "–";
+  const total = (cle: "validee" | "attente" | "soumise") =>
+    suivi.donnees ? String(categories.reduce((n, c) => n + c[cle], 0)) : "–";
+  const validees = total("validee");
+  const texte = recherche.trim().toLocaleLowerCase("fr");
+  const enAttente = suivi.equipes
+    .filter((e) => e.etat === "attente")
+    .filter((e) =>
+      [e.nom, ...e.membres.map((m) => `${m.prenom} ${m.nom} ${m.matricule ?? ""}`)]
+        .join(" ")
+        .toLocaleLowerCase("fr")
+        .includes(texte)
+    )
+    .sort((a, b) => String(a.soumise_le ?? "").localeCompare(String(b.soumise_le ?? "")));
 
   return (
     <div
@@ -258,103 +275,90 @@ export default function GestionQuotas() {
               md:flex-1 md:gap-[20px]
             "
           >
-            {/* TOTAL */}
+            {/* A TRAITER */}
 
             <div className="flex min-w-0 flex-col gap-[5px]">
-              <strong
-                className="
-                  font-mono text-[34px]
-                  font-extrabold leading-none
-                  text-[#0E1E4A]
-                  sm:text-[44px]
-                "
-              >
-                –
+              <strong className="font-mono text-[34px] font-extrabold leading-none text-[#D3661F] sm:text-[44px]">
+                {total("soumise")}
               </strong>
-
-              <span
-                className="
-                  text-[12px] font-semibold
-                  leading-[1.5] text-[#6A7189]
-                  sm:text-[15px]
-                "
-              >
-                places au total : pas encore disponible
-              </span>
-            </div>
-
-            {/* RESTANTES */}
-
-            <div className="flex min-w-0 flex-col gap-[5px]">
-              <strong
-                className="
-                  font-mono text-[34px]
-                  font-extrabold leading-none
-                  text-[#D3661F]
-                  sm:text-[44px]
-                "
-              >
-                –
-              </strong>
-
-              <span
-                className="
-                  text-[12px] font-semibold
-                  leading-[1.5] text-[#6A7189]
-                  sm:text-[15px]
-                "
-              >
-                places restantes : pas encore disponible
+              <span className="text-[12px] font-semibold leading-[1.5] text-[#6A7189] sm:text-[15px]">
+                dossiers à traiter
               </span>
             </div>
 
             {/* LISTE D'ATTENTE */}
 
             <div className="flex min-w-0 flex-col gap-[5px]">
-              <strong
-                className="
-                  font-mono text-[34px]
-                  font-extrabold leading-none
-                  text-[#8A5A00]
-                  sm:text-[44px]
-                "
-              >
-                –
+              <strong className="font-mono text-[34px] font-extrabold leading-none text-[#8A5A00] sm:text-[44px]">
+                {total("attente")}
               </strong>
+              <span className="text-[12px] font-semibold leading-[1.5] text-[#6A7189] sm:text-[15px]">
+                en liste d'attente
+              </span>
+            </div>
 
-              <span
-                className="
-                  text-[12px] font-semibold
-                  leading-[1.5] text-[#6A7189]
-                  sm:text-[15px]
-                "
-              >
-                liste d'attente : pas encore disponible
+            {/* PLACES */}
+
+            <div className="flex min-w-0 flex-col gap-[5px]">
+              <strong className="font-mono text-[34px] font-extrabold leading-none text-[#0E1E4A] sm:text-[44px]">
+                {placesTotales}
+              </strong>
+              <span className="text-[12px] font-semibold leading-[1.5] text-[#6A7189] sm:text-[15px]">
+                {toutesConnues ? "places au total" : "places au total : pas encore toutes définies"}
               </span>
             </div>
           </div>
         </section>
 
+        {/* PAR CATEGORIE */}
+
+        {categories.length > 0 && (
+          <section className="mt-[25px] grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Équipes par catégorie">
+            {categories.map((c) => (
+              <div key={c.id} className="rounded-2xl border border-[#EEF1F7] bg-white p-4 shadow-sm">
+                <p className="text-sm font-extrabold">{libelleCategorie(c.titre)}</p>
+                <p className="mt-2 text-xs font-semibold leading-[1.7] text-[#6A7189]">
+                  {c.validee} validées · {c.soumise} à traiter · {c.attente} en attente
+                </p>
+                <p className={`mt-1 text-xs font-extrabold ${c.validee > (placesDe(c.titre) ?? Infinity) ? "text-[#C8372D]" : "text-[#0E1E4A]"}`}>
+                  {placesDe(c.titre) === null
+                    ? "Places pas encore définies"
+                    : c.validee > (placesDe(c.titre) ?? 0)
+                      ? `Quota dépassé : ${c.validee} validées pour ${placesDe(c.titre)} places`
+                      : `${placesDe(c.titre)} places, ${(placesDe(c.titre) ?? 0) - c.validee} restantes`}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
+
         {/* =====================================
             LISTE D'ATTENTE
         ===================================== */}
 
-        <section
-          className="
-            mt-[35px] overflow-hidden
-            rounded-[20px] bg-white
-          "
-          aria-label="Équipes en liste d'attente"
-        >
-          <div
-            className="
-              px-5 py-12 text-center
-              text-[14px] font-semibold
-              text-[#6A7189]
-            "
-          >
-            Liste d'attente : {PAS_DISPONIBLE.toLowerCase()}
-          </div>
+        <section className="mt-[35px] rounded-[20px] bg-[#F5F6FA] p-[10px]" aria-label="Équipes en liste d'attente">
+          {enAttente.map((e) => {
+            const chef = chefDe(e);
+            return (
+              <Link
+                key={e.id}
+                to={`/admin/equipes/${e.id}`}
+                className="mb-[7px] flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-white px-4 py-3 last:mb-0 hover:shadow-md"
+              >
+                <span className="min-w-0 break-words text-[15px] font-extrabold">{e.nom}</span>
+                <span className="text-[13px] font-semibold text-[#6A7189]">
+                  {[libelleCategorie(e.categorie.titre), chef ? `${chef.prenom} ${chef.nom}` : null, dateCourte(e.soumise_le)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </Link>
+            );
+          })}
+          {enAttente.length === 0 && (
+            <p className="px-5 py-12 text-center text-[14px] font-semibold text-[#6A7189]">
+              {suivi.chargement ? "Chargement..." : "Aucune équipe en liste d'attente."}
+            </p>
+          )}
         </section>
       </main>
     </div>

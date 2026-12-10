@@ -1,7 +1,7 @@
 /** Types des réponses du backend (inscriptions & équipes). */
 
 export type CleCategorie = 'technologie' | 'innovation' | 'economie' | 'droit';
-export type EtatEquipe = 'brouillon' | 'soumise' | 'validee' | 'refusee';
+export type EtatEquipe = 'brouillon' | 'soumise' | 'attente' | 'validee' | 'refusee';
 
 export interface Etudiant {
   id?: number;
@@ -36,6 +36,8 @@ export interface ConcoursInfo {
   taille: string;
   min_membres: number;
   max_membres: number;
+  /** Équipes retenues dans la catégorie ; null ou absent tant que ce n'est pas décidé. */
+  max_equipes?: number | null;
   regles: string[];
   nb_equipes?: number;
 }
@@ -96,6 +98,32 @@ export interface Retrait {
   par: string | null;
   motif: string | null;
   le: string;
+}
+
+/** Reponse de GET /api/espace/assiduite : presences aux formations (seances terminees). */
+export interface SeanceAssiduite {
+  id: number;
+  titre: string | null;
+  date: string;
+  heure_debut: string | null;
+  heure_fin: string | null;
+  lieu: string | null;
+  present: boolean;
+  heure_presence: string | null;
+}
+export interface EquipeAssiduiteEspace {
+  id: number;
+  nom: string;
+  categorie: string | null;
+  nombre_seances: number;
+  moi: { presents: number; taux: number | null; seances: SeanceAssiduite[] };
+  equipe: {
+    taux: number | null;
+    membres: { prenom: string | null; nom_initiale: string; moi: boolean; presents: number; taux: number | null }[];
+  };
+}
+export interface AssiduiteApi {
+  equipes: EquipeAssiduiteEspace[];
 }
 
 /** Réponse brute de GET /api/espace. */

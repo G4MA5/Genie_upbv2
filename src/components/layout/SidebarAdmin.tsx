@@ -14,6 +14,11 @@ import {
   UsersRound,
   BadgeCheck,
   LogOut,
+  ClipboardList,
+  HeartHandshake,
+  ScanLine,
+  Package,
+  Newspaper,
 } from "lucide-react";
 
 import { jeton } from "../../services/api";
@@ -77,11 +82,28 @@ export default function SidebarAdmin({
     navigate("/admin/connexion", { replace: true });
   };
 
+  // Chaque entree de base n'apparait que si le role y donne acces
+  const visible: Record<string, boolean> = {
+    "Fiche équipe": !!droits?.equipes_suivre,
+    "Quotas & attente": !!droits?.equipes_suivre,
+    "Export PCO": !!droits?.equipes_suivre,
+    "Formations": !!droits?.formations_voir,
+    "Assiduité": !!droits?.formations_presences,
+  };
+
   const entrees = [
-    ...navigation,
+    ...navigation.filter((n) => visible[n.label] ?? true),
     ...(droits?.personnel_gerer ? [{ label: "Personnel", path: "/admin/personnel", icon: UsersRound }] : []),
     ...(droits?.badges_voir_benevoles ? [{ label: "Badges", path: "/admin/badges", icon: BadgeCheck }] : []),
+    ...(droits?.benevoles_voir_demandes ? [{ label: "Candidatures", path: "/admin/candidatures", icon: ClipboardList }] : []),
+    ...(droits?.benevoles_voir ? [{ label: "Bénévoles", path: "/admin/benevoles", icon: HeartHandshake }] : []),
+    ...(droits?.scan_postes_voir ? [{ label: "Postes de scan", path: "/admin/postes-scan", icon: ScanLine }] : []),
+    ...(droits?.materiel_voir ? [{ label: "Matériel", path: "/admin/materiel", icon: Package }] : []),
   ];
+
+  // « Actualites » : annoncee au comite Communication, pas encore disponible (ligne grisee)
+  const voitActualites =
+    !!droits?.comite_technique || !!droits?.roles.some((r) => r.commission === "communication");
 
   const pathname =
     location.pathname.replace(/\/+$/, "") || "/";
@@ -123,6 +145,21 @@ export default function SidebarAdmin({
 
       case "Badges":
         return pathname === "/admin/badges";
+
+      case "Candidatures":
+        return pathname === "/admin/candidatures";
+
+      case "Bénévoles":
+        return pathname === "/admin/benevoles";
+
+      case "Postes de scan":
+        return pathname === "/admin/postes-scan";
+
+      case "Matériel":
+        return pathname === "/admin/materiel";
+
+      case "Séances":
+        return pathname === "/admin/seances";
 
       default:
         return false;
@@ -276,6 +313,19 @@ export default function SidebarAdmin({
               </Link>
             );
           })}
+
+          {voitActualites && (
+            <span
+              aria-disabled="true"
+              title="Bientôt disponible"
+              className="flex h-[54px] shrink-0 cursor-not-allowed select-none items-center gap-[15px] rounded-[20px] px-[18px] text-[16px] font-semibold text-[#283657] opacity-40"
+            >
+              <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl bg-[#E8ECF5] text-[#213765]">
+                <Newspaper size={16} strokeWidth={2.2} />
+              </span>
+              <span>Actualités</span>
+            </span>
+          )}
         </nav>
 
         {jeton.lire() && (

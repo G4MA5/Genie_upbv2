@@ -59,6 +59,15 @@ export default function StatutCandidature() {
       cta: 'Voir mon équipe',
       go: '/espace/equipe',
     };
+  } else if (equipe.etat === 'attente') {
+    s = {
+      k: 'Liste d’attente',
+      bg: '#FFF1E0',
+      fg: '#A85A00',
+      msg: `L'équipe ${equipe.nom} est placée sur liste d'attente. Vous n'avez rien à faire : vous serez notifié·e par e-mail dès qu'une décision sera prise.`,
+      cta: 'Voir mon équipe',
+      go: '/espace/equipe',
+    };
   } else if (equipe.etat === 'validee') {
     s = {
       k: 'Validée',

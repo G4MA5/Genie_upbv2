@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import heroImage from "../../assets/images/admin_hero_etudiantes.webp";
+import AffluenceSite from "../../components/admin/AffluenceSite";
 import { Erreur } from "../../components/ui/EtatRequete";
 import { useRessource } from "../../services/cache";
 import { messageBackend, useDroits } from "../../services/droits";
@@ -33,10 +34,11 @@ import {
 
 // TYPES
 
-type StatutEquipe = "Soumise" | "Validée" | "Brouillon" | "Refusée";
+type StatutEquipe = "Soumise" | "Liste d’attente" | "Validée" | "Brouillon" | "Refusée";
 
 const statutParEtat: Record<EtatEquipe, StatutEquipe> = {
   soumise: "Soumise",
+  attente: "Liste d’attente",
   validee: "Validée",
   brouillon: "Brouillon",
   refusee: "Refusée",
@@ -44,6 +46,7 @@ const statutParEtat: Record<EtatEquipe, StatutEquipe> = {
 
 const statutStyle: Record<StatutEquipe, string> = {
   Soumise: "bg-[#E4EBFB] text-[#2457D5]",
+  "Liste d’attente": "bg-[#FFF1E0] text-[#A85A00]",
   Validée: "bg-[#DDF7E9] text-[#08784B]",
   Brouillon: "bg-[#FFF2BE] text-[#916000]",
   Refusée: "bg-[#FBE6E3] text-[#C8372D]",
@@ -202,340 +205,356 @@ export default function AdminDashboard() {
 
       {/* BANNIÈRE BLEUE */}
 
-      <section
-        className="relative min-h-[275px] overflow-visible rounded-[35px] bg-[#3163D0] text-white"
-        aria-label="Résumé des inscriptions"
-      >
+      {suivi.autorise && (
+        <section
+          className="relative min-h-[275px] overflow-visible rounded-[35px] bg-[#3163D0] text-white"
+          aria-label="Résumé des inscriptions"
+        >
 
-        {/* GRILLE DE FOND */}
+          {/* GRILLE DE FOND */}
 
-        <div
-          className="absolute inset-0 overflow-hidden rounded-[35px]"
-          style={{
-            backgroundImage: `
-              linear-gradient(
-                rgba(255,255,255,0.17) 1px,
-                transparent 1px
-              ),
-              linear-gradient(
-                90deg,
-                rgba(255,255,255,0.17) 1px,
-                transparent 1px
-              )
-            `,
-            backgroundSize: "47px 47px",
-          }}
-        />
+          <div
+            className="absolute inset-0 overflow-hidden rounded-[35px]"
+            style={{
+              backgroundImage: `
+                linear-gradient(
+                  rgba(255,255,255,0.17) 1px,
+                  transparent 1px
+                ),
+                linear-gradient(
+                  90deg,
+                  rgba(255,255,255,0.17) 1px,
+                  transparent 1px
+                )
+              `,
+              backgroundSize: "47px 47px",
+            }}
+          />
 
-        {/* CONTENU BANNIÈRE */}
+          {/* CONTENU BANNIÈRE */}
 
-        <div className="relative z-10 flex min-h-[275px] flex-col justify-center px-[24px] py-[30px] sm:px-[43px]">
+          <div className="relative z-10 flex min-h-[275px] flex-col justify-center px-[24px] py-[30px] sm:px-[43px]">
 
-          <div className="max-w-[620px]">
+            <div className="max-w-[620px]">
 
-            <span className="inline-flex max-w-full items-center rounded-full bg-white px-[20px] py-[9px] text-[25px] font-black leading-tight tracking-tight text-[#2457D5] sm:text-[34px]">
-              {!suivi.autorise
-                ? "Équipes non accessibles"
-                : connu
-                  ? `${aValider} équipe${aValider > 1 ? "s" : ""} à valider`
-                  : "Chargement..."}
-            </span>
+              <span className="inline-flex max-w-full items-center rounded-full bg-white px-[20px] py-[9px] text-[25px] font-black leading-tight tracking-tight text-[#2457D5] sm:text-[34px]">
+                {!suivi.autorise
+                  ? "Équipes non accessibles"
+                  : connu
+                    ? `${aValider} équipe${aValider > 1 ? "s" : ""} à valider`
+                    : "Chargement..."}
+              </span>
 
-            <p className="mt-[20px] max-w-[470px] text-[16px] font-semibold leading-[1.55] sm:text-[17px]">
-              {!suivi.autorise
-                ? "Votre rôle ne donne pas accès au suivi des équipes."
-                : `${portee}${cloture ? ` · inscriptions jusqu'au ${cloture}` : ""}.`}
-            </p>
+              <p className="mt-[20px] max-w-[470px] text-[16px] font-semibold leading-[1.55] sm:text-[17px]">
+                {!suivi.autorise
+                  ? "Votre rôle ne donne pas accès au suivi des équipes."
+                  : `${portee}${cloture ? ` · inscriptions jusqu'au ${cloture}` : ""}.`}
+              </p>
 
-            {/* INFOS ÉQUIPES / PLACES */}
+              {/* INFOS ÉQUIPES / PLACES */}
 
-            <div className="mt-[19px] flex flex-wrap items-center gap-[26px]">
+              <div className="mt-[19px] flex flex-wrap items-center gap-[26px]">
 
-              <div className="flex items-center gap-[12px]">
+                <div className="flex items-center gap-[12px]">
 
-                <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#F47725] text-white">
-                  <CircleDot size={19} strokeWidth={3} />
-                </span>
+                  <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#F47725] text-white">
+                    <CircleDot size={19} strokeWidth={3} />
+                  </span>
 
-                <div>
-                  <p className="text-[17px] font-extrabold">
-                    Équipes
-                  </p>
-                  <p className="text-[13px] font-medium">
-                    {connu ? `${inscrites} inscrite${inscrites > 1 ? "s" : ""}` : "–"}
-                  </p>
+                  <div>
+                    <p className="text-[17px] font-extrabold">
+                      Équipes
+                    </p>
+                    <p className="text-[13px] font-medium">
+                      {connu ? `${inscrites} inscrite${inscrites > 1 ? "s" : ""}` : "–"}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-[12px]">
+                <div className="flex items-center gap-[12px]">
 
-                <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#DBE6FF] text-[#2457D5]">
-                  <Triangle
-                    size={19}
-                    fill="currentColor"
-                    strokeWidth={0}
-                  />
-                </span>
+                  <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#DBE6FF] text-[#2457D5]">
+                    <Triangle
+                      size={19}
+                      fill="currentColor"
+                      strokeWidth={0}
+                    />
+                  </span>
 
-                <div>
-                  <p className="text-[17px] font-extrabold">
-                    Places
-                  </p>
-                  <p className="text-[13px] font-medium">
-                    Pas encore disponible
-                  </p>
+                  <div>
+                    <p className="text-[17px] font-extrabold">
+                      Places
+                    </p>
+                    <p className="text-[13px] font-medium">
+                      Pas encore disponible
+                    </p>
+                  </div>
                 </div>
-              </div>
 
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* IMAGE DE TON DOSSIER ASSETS */}
+          {/* IMAGE DE TON DOSSIER ASSETS */}
 
-        <div className="absolute -top-[22px] bottom-0 right-[3%] hidden w-[33%] overflow-hidden rounded-t-[27px] lg:block">
-          <img
-            src={heroImage}
-            alt="Participantes Génie UPB"
-            className="h-full w-full object-cover object-center"
-          />
-        </div>
+          <div className="absolute -top-[22px] bottom-0 right-[3%] hidden w-[33%] overflow-hidden rounded-t-[27px] lg:block">
+            <img
+              src={heroImage}
+              alt="Participantes Génie UPB"
+              className="h-full w-full object-cover object-center"
+            />
+          </div>
 
-      </section>
+        </section>
+      )}
+
+      {/* PERSONNES SUR LE SITE */}
+      <AffluenceSite />
+      {!suivi.autorise && droits?.formations_voir && (
+        <Link
+          to="/admin/formations"
+          className="mt-[28px] inline-flex items-center gap-2 rounded-xl bg-[#E1EAFF] px-5 py-3 text-sm font-extrabold text-[#2457D5]"
+        >
+          Voir les formations
+        </Link>
+      )}
 
       {/* TROIS COLONNES */}
 
-      <div className="mt-[28px] grid grid-cols-1 items-start gap-[25px] lg:grid-cols-3">
+      {suivi.autorise && (
+        <div className="mt-[28px] grid grid-cols-1 items-start gap-[25px] lg:grid-cols-3">
 
-        {/* COLONNE 1 : ÉQUIPES */}
+          {/* COLONNE 1 : ÉQUIPES */}
 
-        <section className="min-w-0">
+          <section className="min-w-0">
 
-          <div className="mb-[14px] flex h-[45px] items-center justify-between gap-3">
+            <div className="mb-[14px] flex h-[45px] items-center justify-between gap-3">
 
-            <h2 className="text-[21px] font-black tracking-tight">
-              Équipes à valider
-            </h2>
+              <h2 className="text-[21px] font-black tracking-tight">
+                Équipes à valider
+              </h2>
 
-            <div className="relative">
-              <select
-                value={filtre}
-                onChange={(e) => setFiltre(e.target.value)}
-                aria-label="Filtrer les équipes"
-                className="h-[38px] appearance-none rounded-xl border border-[#E1E6F0] bg-white py-2 pl-4 pr-8 text-[13px] font-semibold text-[#34476B]"
-              >
-                <option value="Toutes">Toutes</option>
-                <option value="Soumise">Soumises</option>
-                <option value="Validée">Validées</option>
-                <option value="Brouillon">Brouillons</option>
-                <option value="Refusée">Refusées</option>
-              </select>
-
-              <ChevronDown
-                size={13}
-                className="pointer-events-none absolute right-3 top-3 text-[#34476B]"
-              />
-            </div>
-
-          </div>
-
-          <div className="space-y-[7px] rounded-[25px] bg-[#F5F6FA] p-[10px]">
-
-            {equipesFiltrees.map((equipe, index) => (
-
-              <Link
-                key={equipe.id}
-                to={`/admin/equipes/${equipe.id}`}
-                className="flex min-h-[91px] items-center gap-[14px] rounded-[20px] bg-white px-[14px] py-[13px] transition hover:shadow-md"
-              >
-
-                <span
-                  className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] font-mono text-[17px] font-extrabold ${couleursEquipes[index % couleursEquipes.length]}`}
+              <div className="relative">
+                <select
+                  value={filtre}
+                  onChange={(e) => setFiltre(e.target.value)}
+                  aria-label="Filtrer les équipes"
+                  className="h-[38px] appearance-none rounded-xl border border-[#E1E6F0] bg-white py-2 pl-4 pr-8 text-[13px] font-semibold text-[#34476B]"
                 >
-                  {initiales(equipe.nom)}
-                </span>
+                  <option value="Toutes">Toutes</option>
+                  <option value="Soumise">Soumises</option>
+                <option value="Liste d’attente">Liste d’attente</option>
+                  <option value="Validée">Validées</option>
+                  <option value="Brouillon">Brouillons</option>
+                  <option value="Refusée">Refusées</option>
+                </select>
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[16px] font-extrabold">
-                    {equipe.nom}
-                  </p>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] leading-[1.4] text-[#8793B1]">
-                    <span>
-                      {equipe.nombre_membres} membre{equipe.nombre_membres > 1 ? "s" : ""}
-                      {dateCourte(equipe.soumise_le ?? equipe.cree_le) &&
-                        ` · ${dateCourte(equipe.soumise_le ?? equipe.cree_le)}`}
-                    </span>
-                  </div>
-                </div>
-
-                <span
-                  className={`shrink-0 rounded-[12px] px-[13px] py-[8px] text-[12px] font-extrabold ${statutStyle[statutParEtat[equipe.etat]]}`}
-                >
-                  {statutParEtat[equipe.etat]}
-                </span>
-
-              </Link>
-
-            ))}
-
-            {equipesFiltrees.length === 0 && (
-              <p className="p-6 text-center text-sm text-[#8793B1]">
-                {!suivi.autorise
-                  ? "Non accessible avec votre rôle."
-                  : suivi.chargement
-                    ? "Chargement..."
-                    : "Aucune équipe trouvée."}
-              </p>
-            )}
-          </div>
-
-        </section>
-
-        {/* COLONNE 2 : ACTIVITÉ */}
-
-        <section className="min-w-0">
-
-          <h2 className="mb-[14px] flex h-[45px] items-center text-[21px] font-black tracking-tight">
-            Activité
-          </h2>
-
-          {/* GRAPHIQUE */}
-
-          <div className="flex h-[223px] flex-col overflow-hidden rounded-[27px] bg-[#0A1430] px-[22px] pb-[21px] pt-[21px] text-white">
-
-            <h3 className="text-[18px] font-extrabold">
-              Soumissions par semaine
-            </h3>
-
-            <p className="mt-[8px] text-[13px] text-[#C3D1F9]">
-              {!connu
-                ? PAS_DISPONIBLE
-                : maxSemaine === 0
-                  ? "Aucune soumission sur les quatre dernières semaines."
-                  : "Sur les quatre dernières semaines"}
-            </p>
-
-            <div
-              className="mt-auto flex h-[112px] items-end gap-[10px]"
-              role="img"
-              aria-label={`Soumissions par semaine : ${semaines.join(", ")}`}
-            >
-              {semaines.map((nombre, index) => (
-                <div
-                  key={index}
-                  className={`flex-1 rounded-t-[11px] ${
-                    index === 3
-                      ? "bg-[#5897F7]"
-                      : "bg-[#3B4560]"
-                  }`}
-                  title={`${nombre} soumission(s)`}
-                  style={{ height: `${maxSemaine ? Math.max(4, (nombre / maxSemaine) * 100) : 4}%` }}
+                <ChevronDown
+                  size={13}
+                  className="pointer-events-none absolute right-3 top-3 text-[#34476B]"
                 />
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* STATISTIQUES */}
-
-          <div className="mt-[13px] grid grid-cols-2 gap-[12px]">
-
-            <div className="flex min-h-[111px] flex-col justify-center rounded-[26px] bg-[#E1EAFF] px-[19px]">
-
-              <strong className="font-mono text-[33px] font-extrabold leading-none">
-                –
-              </strong>
-
-              <span className="mt-[12px] text-[13px] font-semibold text-[#725100]">
-                Liste d'attente : pas encore disponible
-              </span>
             </div>
 
-            <div className="flex min-h-[111px] flex-col justify-center rounded-[26px] bg-[#ED7327] px-[19px] text-white">
+            <div className="space-y-[7px] rounded-[25px] bg-[#F5F6FA] p-[10px]">
 
-              <strong className="font-mono text-[33px] font-extrabold leading-none">
-                –
-              </strong>
+              {equipesFiltrees.map((equipe, index) => (
 
-              <span className="mt-[12px] text-[13px] font-semibold">
-                Assiduité : pas encore disponible
-              </span>
-            </div>
-
-          </div>
-
-        </section>
-
-        {/* COLONNE 3 : FORMATEURS */}
-
-        <section className="min-w-0">
-
-          <div className="mb-[14px] flex h-[45px] items-center justify-between gap-3">
-
-            <h2 className="text-[21px] font-black tracking-tight">
-              Formateurs
-            </h2>
-
-            <Link
-              to="/admin/formations"
-              className="text-[13px] font-semibold text-[#2F6BF0] underline"
-            >
-              Voir tout
-            </Link>
-          </div>
-
-          <div className="space-y-[7px] rounded-[25px] bg-[#F5F6FA] p-[9px]">
-
-            {!formateursApi.donnees?.personnel.length && (
-              <p className="p-6 text-center text-sm text-[#8793B1]">
-                {!droits?.personnel_gerer
-                  ? "Liste réservée aux PCO et au comité technique."
-                  : formateursApi.erreur
-                    ? messageBackend(formateursApi.erreur)
-                    : formateursApi.chargement
-                      ? "Chargement..."
-                      : "Aucun formateur enregistré."}
-              </p>
-            )}
-
-            {formateursApi.donnees?.personnel.map((ligne, index) => {
-              const nom = `${ligne.personne.prenom ?? ""} ${ligne.personne.nom ?? ""}`.trim();
-              return (
-                <div
-                  key={ligne.id_role}
-                  className="flex min-h-[84px] items-center gap-[12px] rounded-[19px] bg-white px-[12px] py-[11px]"
+                <Link
+                  key={equipe.id}
+                  to={`/admin/equipes/${equipe.id}`}
+                  className="flex min-h-[91px] items-center gap-[14px] rounded-[20px] bg-white px-[14px] py-[13px] transition hover:shadow-md"
                 >
 
                   <span
-                    className={`flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold text-white ${couleursFormateurs[index % couleursFormateurs.length]}`}
+                    className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] font-mono text-[17px] font-extrabold ${couleursEquipes[index % couleursEquipes.length]}`}
                   >
-                    {initiales(nom)}
+                    {initiales(equipe.nom)}
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-extrabold">
-                      {nom}
+                    <p className="truncate text-[16px] font-extrabold">
+                      {equipe.nom}
                     </p>
 
-                    <p className="mt-1 text-[12px] leading-[1.35] text-[#8793B1]">
-                      Spécialité : pas encore disponible
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] leading-[1.4] text-[#8793B1]">
+                      <span>
+                        {equipe.nombre_membres} membre{equipe.nombre_membres > 1 ? "s" : ""}
+                        {dateCourte(equipe.soumise_le ?? equipe.cree_le) &&
+                          ` · ${dateCourte(equipe.soumise_le ?? equipe.cree_le)}`}
+                      </span>
+                    </div>
                   </div>
 
-                  <Link
-                    to="/admin/formations"
-                    className="shrink-0 rounded-xl border border-[#E0E6F0] px-[11px] py-[9px] text-[12px] font-semibold text-[#233457] hover:bg-[#F5F6FA]"
+                  <span
+                    className={`shrink-0 rounded-[12px] px-[13px] py-[8px] text-[12px] font-extrabold ${statutStyle[statutParEtat[equipe.etat]]}`}
                   >
-                    Séances
-                  </Link>
-                </div>
-              );
-            })}
+                    {statutParEtat[equipe.etat]}
+                  </span>
 
-          </div>
-        </section>
+                </Link>
 
-      </div>
+              ))}
+
+              {equipesFiltrees.length === 0 && (
+                <p className="p-6 text-center text-sm text-[#8793B1]">
+                  {!suivi.autorise
+                    ? "Non accessible avec votre rôle."
+                    : suivi.chargement
+                      ? "Chargement..."
+                      : "Aucune équipe trouvée."}
+                </p>
+              )}
+            </div>
+
+          </section>
+
+          {/* COLONNE 2 : ACTIVITÉ */}
+
+          <section className="min-w-0">
+
+            <h2 className="mb-[14px] flex h-[45px] items-center text-[21px] font-black tracking-tight">
+              Activité
+            </h2>
+
+            {/* GRAPHIQUE */}
+
+            <div className="flex h-[223px] flex-col overflow-hidden rounded-[27px] bg-[#0A1430] px-[22px] pb-[21px] pt-[21px] text-white">
+
+              <h3 className="text-[18px] font-extrabold">
+                Soumissions par semaine
+              </h3>
+
+              <p className="mt-[8px] text-[13px] text-[#C3D1F9]">
+                {!connu
+                  ? PAS_DISPONIBLE
+                  : maxSemaine === 0
+                    ? "Aucune soumission sur les quatre dernières semaines."
+                    : "Sur les quatre dernières semaines"}
+              </p>
+
+              <div
+                className="mt-auto flex h-[112px] items-end gap-[10px]"
+                role="img"
+                aria-label={`Soumissions par semaine : ${semaines.join(", ")}`}
+              >
+                {semaines.map((nombre, index) => (
+                  <div
+                    key={index}
+                    className={`flex-1 rounded-t-[11px] ${
+                      index === 3
+                        ? "bg-[#5897F7]"
+                        : "bg-[#3B4560]"
+                    }`}
+                    title={`${nombre} soumission(s)`}
+                    style={{ height: `${maxSemaine ? Math.max(4, (nombre / maxSemaine) * 100) : 4}%` }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* STATISTIQUES */}
+
+            <div className="mt-[13px] grid grid-cols-2 gap-[12px]">
+
+              <div className="flex min-h-[111px] flex-col justify-center rounded-[26px] bg-[#E1EAFF] px-[19px]">
+
+                <strong className="font-mono text-[33px] font-extrabold leading-none">
+                  {connu ? compteurs.reduce((n, c) => n + c.attente, 0) : '–'}
+                </strong>
+
+                <span className="mt-[12px] text-[13px] font-semibold text-[#725100]">
+                  Équipes en liste d’attente
+                </span>
+              </div>
+
+              <div className="flex min-h-[111px] flex-col justify-center rounded-[26px] bg-[#ED7327] px-[19px] text-white">
+
+                <strong className="font-mono text-[33px] font-extrabold leading-none">
+                  –
+                </strong>
+
+                <span className="mt-[12px] text-[13px] font-semibold">
+                  Assiduité : pas encore disponible
+                </span>
+              </div>
+
+            </div>
+
+          </section>
+
+          {/* COLONNE 3 : FORMATEURS */}
+
+          <section className="min-w-0">
+
+            <div className="mb-[14px] flex h-[45px] items-center justify-between gap-3">
+
+              <h2 className="text-[21px] font-black tracking-tight">
+                Formateurs
+              </h2>
+
+              <Link
+                to="/admin/formations"
+                className="text-[13px] font-semibold text-[#2F6BF0] underline"
+              >
+                Voir tout
+              </Link>
+            </div>
+
+            <div className="space-y-[7px] rounded-[25px] bg-[#F5F6FA] p-[9px]">
+
+              {!formateursApi.donnees?.personnel.length && (
+                <p className="p-6 text-center text-sm text-[#8793B1]">
+                  {!droits?.personnel_gerer
+                    ? "Liste réservée aux PCO et au comité technique."
+                    : formateursApi.erreur
+                      ? messageBackend(formateursApi.erreur)
+                      : formateursApi.chargement
+                        ? "Chargement..."
+                        : "Aucun formateur enregistré."}
+                </p>
+              )}
+
+              {formateursApi.donnees?.personnel.map((ligne, index) => {
+                const nom = `${ligne.personne.prenom ?? ""} ${ligne.personne.nom ?? ""}`.trim();
+                return (
+                  <div
+                    key={ligne.id_role}
+                    className="flex min-h-[84px] items-center gap-[12px] rounded-[19px] bg-white px-[12px] py-[11px]"
+                  >
+
+                    <span
+                      className={`flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold text-white ${couleursFormateurs[index % couleursFormateurs.length]}`}
+                    >
+                      {initiales(nom)}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-extrabold">
+                        {nom}
+                      </p>
+
+                      <p className="mt-1 text-[12px] leading-[1.35] text-[#8793B1]">
+                        Spécialité : pas encore disponible
+                      </p>
+                    </div>
+
+                    <Link
+                      to="/admin/formations"
+                      className="shrink-0 rounded-xl border border-[#E0E6F0] px-[11px] py-[9px] text-[12px] font-semibold text-[#233457] hover:bg-[#F5F6FA]"
+                    >
+                      Séances
+                    </Link>
+                  </div>
+                );
+              })}
+
+            </div>
+          </section>
+
+        </div>
+      )}
 
       </div>
     </div>

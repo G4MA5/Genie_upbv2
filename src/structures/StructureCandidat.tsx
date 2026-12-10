@@ -9,6 +9,7 @@ import Avatar from '../components/espace/Avatar';
 import SelecteurEquipe from '../components/espace/SelecteurEquipe';
 import { EspaceProvider, useEspace } from '../contexts/EspaceContext';
 import { casse, cursus, nomComplet, pluriel } from '../lib/format';
+import { useCandidaturesOuvertes } from '../services/candidatures';
 
 /**
  * ============================================================================
@@ -28,6 +29,7 @@ export default function StructureCandidat() {
 }
 
 function CoqueCandidat() {
+  const candidaturesOuvertes = useCandidaturesOuvertes();
   const location = useLocation();
   const navigate = useNavigate();
   const isDesktop = useMediaQuery('(min-width: 768px)');
@@ -208,11 +210,11 @@ function CoqueCandidat() {
           </div>
 
           {/* Option invité si l'étudiant n'a pas d'équipe */}
-          {!equipe && (
+          {!equipe && candidaturesOuvertes && (
           <div
-            onClick={() => setGuestModalOpen(true)}
+            onClick={() => navigate('/espace/benevole')}
             className="flex items-center gap-2.5 p-2.5 rounded-[14px] bg-[#0A1430] text-white cursor-pointer hover:bg-[#14234b] active:scale-[0.98] transition-all shadow-sm group select-none"
-            title="Vous n'avez pas d'équipe ? Participez en tant qu'invité"
+            title="Vous n'avez pas d'équipe ? Devenez bénévole"
           >
             <span className="w-8 h-8 rounded-[10px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:rotate-6 transition-transform">
               <UserPlus size={15} strokeWidth={2.5} />
@@ -222,7 +224,7 @@ function CoqueCandidat() {
                 Sans équipe ?
               </span>
               <span className="text-[12px] font-extrabold text-white truncate">
-                Accès Invité
+                Devenir bénévole
               </span>
             </div>
           </div>

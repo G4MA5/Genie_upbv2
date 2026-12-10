@@ -78,6 +78,7 @@ export function joursRestants(iso: string | null | undefined): number | null {
 export const LIBELLE_ETAT: Record<EtatEquipe, string> = {
   brouillon: 'Brouillon',
   soumise: 'Soumise',
+  attente: 'En liste d’attente',
   validee: 'Validée',
   refusee: 'À corriger',
 };
@@ -85,6 +86,7 @@ export const LIBELLE_ETAT: Record<EtatEquipe, string> = {
 export const PASTILLE_ETAT: Record<EtatEquipe, string> = {
   brouillon: '#AEB8D6',
   soumise: '#FFE14A',
+  attente: '#FFB454',
   validee: '#4ADE80',
   refusee: '#FF8A7A',
 };

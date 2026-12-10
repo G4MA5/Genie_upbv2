@@ -21,15 +21,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Aucune cle d'administration dans le site construit
         run: |
           if grep -rlE 'service_role|sb_secret_|ADMIN_API_KEY|X-Admin-Key|BREVO_API_KEY|JWT_SECRET' dist; then

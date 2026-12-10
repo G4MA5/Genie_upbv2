@@ -3,6 +3,84 @@
   "redirects": [
     {
       "source": "/",
+      "has": [{ "type": "host", "value": "scan.le-genie-upb.com" }],
+      "destination": "/scan",
+      "permanent": false
+    },
+    {
+      "source": "/scan",
+      "has": [{ "type": "host", "value": "le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/benevole/inscription",
+      "has": [{ "type": "host", "value": "le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/espace/benevole",
+      "has": [{ "type": "host", "value": "le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/espace/badge",
+      "has": [{ "type": "host", "value": "le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/espace/badge",
+      "permanent": false
+    },
+    {
+      "source": "/scan",
+      "has": [{ "type": "host", "value": "www.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/benevole/inscription",
+      "has": [{ "type": "host", "value": "www.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/espace/benevole",
+      "has": [{ "type": "host", "value": "www.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/espace/badge",
+      "has": [{ "type": "host", "value": "www.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/espace/badge",
+      "permanent": false
+    },
+    {
+      "source": "/scan",
+      "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/benevole/inscription",
+      "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/espace/benevole",
+      "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/scan",
+      "permanent": false
+    },
+    {
+      "source": "/espace/badge",
+      "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
+      "destination": "https://scan.le-genie-upb.com/espace/badge",
+      "permanent": false
+    },
+    {
+      "source": "/",
       "has": [{ "type": "host", "value": "admin.le-genie-upb.com" }],
       "destination": "/admin/connexion",
       "permanent": false
@@ -41,6 +119,20 @@
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
         }
+      ]
+    },
+    {
+      "source": "/scan-sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "Service-Worker-Allowed", "value": "/scan" }
+      ]
+    },
+    {
+      "source": "/scan.webmanifest",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "Content-Type", "value": "application/manifest+json" }
       ]
     },
     {

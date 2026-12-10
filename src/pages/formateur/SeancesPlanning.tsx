@@ -2,11 +2,134 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import logoUpb from '../../assets/images/logo_genie_upb.webp';
 import { useProfil } from '../../services/donneesAdmin';
+import { messageBackend } from '../../services/droits';
+import { formationsApi, LIBELLES_ETATS_SEANCE, PresenceSeance, SeanceFormateur } from '../../services/formations';
+import { invaliderFamille, useRessource } from '../../services/cache';
+import { hhmm } from '../../lib/heures';
+import { Chargement, Erreur } from '../../components/ui/EtatRequete';
 
-/**
- * Séances et calendrier du formateur.
- * Aucune route de formation n'existe encore : le planning est annoncé comme indisponible.
- */
+const cleJour = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateLongue = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Carte d'une séance : horaire, lieu, visio et liste des présences à la demande. */
+function CarteSeance({ s, onAppel, onChange }: { s: SeanceFormateur; onAppel: () => void; onChange?: () => void }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [cloture, setCloture] = useState(false);
+  const [erreurCloture, setErreurCloture] = useState<string | null>(null);
+  const [confirmer, setConfirmer] = useState(false);
+
+  const cloturer = async () => {
+    setCloture(true);
+    setErreurCloture(null);
+    try {
+      await formationsApi.cloturer(s.id);
+      setConfirmer(false);
+      onChange?.();
+    } catch (e) {
+      setErreurCloture(messageBackend(e));
+    } finally {
+      setCloture(false);
+    }
+  };
+  const close = s.statut === 'annulee' || s.statut === 'cloturee';
+  const demarre = s.statut === 'en_cours';
+  const demarrer = async () => {
+    setCloture(true);
+    setErreurCloture(null);
+    try {
+      await formationsApi.demarrer(s.id);
+      onChange?.();
+    } catch (e) {
+      setErreurCloture(messageBackend(e));
+    } finally {
+      setCloture(false);
+    }
+  };
+  const [presences, setPresences] = useState<PresenceSeance[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const basculer = async () => {
+    const suite = !ouvert;
+    setOuvert(suite);
+    if (suite && presences === null) {
+      try {
+        setPresences((await formationsApi.presences(s.id)).presences);
+        setErreur(null);
+      } catch (e) {
+        setErreur(messageBackend(e));
+      }
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[20px] border-l-[5px] border-[#E8742A] bg-white p-4 shadow-[0_4px_16px_rgba(14,30,74,.04)] md:p-6">
+      <span className="font-mono text-[13px] font-semibold text-[#6A7189]">
+        {dateLongue(s.date_seance).toLocaleUpperCase('fr')} · {hhmm(s.heure_debut)} – {hhmm(s.heure_fin)}
+      </span>
+      <span className="text-[18px] font-extrabold text-[#0E1E4A] md:text-[20px]">
+        {s.titre}
+        {s.etat && (
+          <span className={`ml-2 align-middle rounded-full px-2.5 py-0.5 text-[12px] font-bold ${s.etat === 'annulee' ? 'bg-[#FBE6E3] text-[#C8372D]' : s.etat === 'en_cours' ? 'bg-[#DDF7E9] text-[#08784B]' : 'bg-[#EEF1F7] text-[#52617E]'}`}>
+            {LIBELLES_ETATS_SEANCE[s.etat]}
+          </span>
+        )}
+      </span>
+      {s.etat === 'annulee' && s.motif_statut && <span className="text-[13px] font-semibold text-[#C8372D]">Motif : {s.motif_statut}</span>}
+      <span className="text-[14px] font-medium text-[#6A7189]">
+        {[s.categorie, s.lieu].filter(Boolean).join(' · ') || 'Lieu non précisé'}
+      </span>
+      <div className="mt-1 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={basculer} className="cursor-pointer text-[15px] font-bold text-[#0E1E4A] hover:text-[#E8742A]">
+          {s.presents} présent{s.presents > 1 ? 's' : ''} {ouvert ? '▴' : '▾'}
+        </button>
+        {s.lien_visio && (
+          <a href={s.lien_visio} target="_blank" rel="noopener noreferrer" className="text-[15px] font-bold text-[#2457D5] underline">
+            Lien visio
+          </a>
+        )}
+        <button type="button" onClick={onAppel} className="cursor-pointer text-[15px] font-bold text-[#E8742A]">
+          Prendre les présences →
+        </button>
+        {!close && !demarre && (
+          <button type="button" disabled={cloture} onClick={demarrer} className="cursor-pointer rounded-full bg-[#0E1E4A] px-4 py-1.5 text-[14px] font-bold text-white">
+            {cloture ? '...' : 'Démarrer la séance'}
+          </button>
+        )}
+        {!close && demarre && (
+          confirmer ? (
+            <span className="flex items-center gap-2 text-[14px] font-bold">
+              Clôturer ? Plus aucun scan.
+              <button type="button" disabled={cloture} onClick={cloturer} className="cursor-pointer text-[#C8372D] underline">{cloture ? '...' : 'Oui'}</button>
+              <button type="button" onClick={() => setConfirmer(false)} className="cursor-pointer text-[#52617E] underline">Non</button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setConfirmer(true)} className="cursor-pointer text-[15px] font-bold text-[#52617E]">Clôturer la séance</button>
+          )
+        )}
+      </div>
+      {erreurCloture && <p role="alert" className="text-[13px] font-semibold text-[#B4281F]">{erreurCloture}</p>}
+      {ouvert && (
+        <div className="mt-2 border-t border-[#EEF1F7] pt-2">
+          {erreur && <p className="text-[13px] font-semibold text-[#B4281F]">{erreur}</p>}
+          {!erreur && presences === null && <p className="text-[13px] text-[#6A7189]">Chargement...</p>}
+          {presences?.length === 0 && <p className="text-[13px] text-[#6A7189]">Aucune présence enregistrée.</p>}
+          {presences?.map((p) => (
+            <p key={p.id} className="py-1 text-[14px] font-semibold text-[#0E1E4A]">
+              {`${p.personne.prenom ?? ''} ${p.personne.nom ?? ''}`.trim()}
+              <span className="ml-2 font-mono text-[12px] font-medium text-[#8A8FA3]">
+                {p.personne.matricule ?? ''}
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Séances et calendrier du formateur : ses séances viennent de GET /api/formations/mes-seances. */
 export default function SeancesPlanning() {
   const navigate = useNavigate();
   const profil = useProfil();
@@ -32,28 +155,41 @@ export default function SeancesPlanning() {
     }
   };
 
-  // Calendrier : aucun jour de séance connu pour le moment
-  const [selectedDay, setSelectedDay] = useState<number>(7);
-  const trainingDays: number[] = [];
-  const dateChoisie = new Date(2027, 0, selectedDay)
-    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-    .toLocaleUpperCase('fr');
+  // Séances du formateur, une seule demande pour les deux vues
+  const liste = useRessource('mes-seances', () => formationsApi.mesSeances(), 20_000);
+  const recharger = () => {
+    invaliderFamille('formations');
+    liste.recharger();
+  };
+  const seances: SeanceFormateur[] = liste.donnees?.seances ?? [];
+  const aujourdhui = cleJour(new Date());
+  const aVenir = seances.filter((s) => s.date_seance >= aujourdhui);
+  const passees = seances.filter((s) => s.date_seance < aujourdhui).reverse();
 
-  // 4 cases vides initiales (janvier 2027 démarre un vendredi)
-  const emptyDays = [null, null, null, null];
-  const janDays = Array.from({ length: 31 }, (_, i) => {
-    const d = i + 1;
-    const hasSession = trainingDays.includes(d);
-    const isSelected = d === selectedDay;
+  // Calendrier mensuel
+  const [mois, setMois] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [jourChoisi, setJourChoisi] = useState<string>(aujourdhui);
+  const parJour = new Map<string, SeanceFormateur[]>();
+  for (const s of seances) parJour.set(s.date_seance, [...(parJour.get(s.date_seance) ?? []), s]);
+  const decalage = (mois.getDay() + 6) % 7;
+  const nbJours = new Date(mois.getFullYear(), mois.getMonth() + 1, 0).getDate();
+  const jours = Array.from({ length: nbJours }, (_, i) => {
+    const date = new Date(mois.getFullYear(), mois.getMonth(), i + 1);
+    const cle = cleJour(date);
+    const hasSession = parJour.has(cle);
+    const isSelected = cle === jourChoisi;
     return {
-      n: d,
-      hasSession,
-      isSelected,
-      bg: isSelected ? '#0E1E4A' : hasSession ? '#fff' : 'transparent',
+      n: i + 1,
+      cle,
+      bg: isSelected ? '#0E1E4A' : hasSession ? '#FFF1E3' : 'transparent',
       fg: isSelected ? '#fff' : hasSession ? '#0E1E4A' : '#B5B8C4',
-      dot: isSelected ? '#E8742A' : hasSession ? '#E8742A' : 'transparent',
+      dot: hasSession ? '#E8742A' : 'transparent',
     };
   });
+  const emptyDays = Array.from({ length: decalage }, () => null);
+  const titreMois = mois.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const duJour = parJour.get(jourChoisi) ?? [];
+  const appel = () => navigate('/scan');
 
   return (
     <div
@@ -142,48 +278,32 @@ export default function SeancesPlanning() {
               </h1>
             </div>
 
-            {/* Carte des séances : état d'attente */}
-            <div className="flex flex-col gap-3.5 md:gap-5 mt-1">
-              <div
-                style={{
-                  background: '#0E1E4A',
-                  color: '#ffffff',
-                  borderRadius: '22px',
-                  boxShadow: '0 12px 30px rgba(14,30,74,.18)',
-                }}
-                className="p-4 md:p-6 flex flex-col gap-2.5 md:gap-3.5 transition-shadow"
-              >
-                <span style={{ font: "800 20px/1.15 'Nunito', sans-serif" }} className="md:text-[22px]">
-                  Séances de formation
-                </span>
-                <span style={{ font: "500 14px 'Nunito', sans-serif", color: '#C9D1E8' }} className="md:text-[15px]">
-                  Le planning des séances n'est pas encore disponible.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/formateur/seances/scan-qr')}
-                  style={{
-                    minHeight: '50px',
-                    borderRadius: '14px',
-                    border: '3px solid #fff',
-                    background: 'linear-gradient(180deg, #FF9A3D, #E8621A)',
-                    color: '#fff',
-                    boxShadow: '0 10px 22px rgba(232,98,26,.35)',
-                    font: "800 16px 'Nunito', sans-serif",
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    marginTop: '4px',
-                    cursor: 'pointer',
-                    outline: 'none',
-                    transition: 'transform .15s, box-shadow .15s',
-                  }}
-                  className="hover:scale-[1.01] active:scale-[0.99]"
-                >
-                  <span>Prendre les présences</span>
-                </button>
-              </div>
+            {/* Séances à venir et passées */}
+            <div className="mt-1 flex flex-col gap-3.5 md:gap-5">
+              {liste.erreur != null && <Erreur message={messageBackend(liste.erreur)} onRetry={liste.recharger} />}
+              {liste.chargement && !liste.donnees && <Chargement />}
+
+              {liste.donnees && seances.length === 0 && (
+                <div className="rounded-[22px] bg-[#0E1E4A] p-4 text-white md:p-6">
+                  <span className="text-[20px] font-extrabold md:text-[22px]">Aucune séance</span>
+                  <p className="mt-2 text-[14px] text-[#C9D1E8] md:text-[15px]">
+                    Aucune séance ne vous est attribuée pour le moment.
+                  </p>
+                </div>
+              )}
+
+              {aVenir.length > 0 && (
+                <>
+                  <h2 className="m-0 text-[20px] font-extrabold text-[#0E1E4A]">À venir</h2>
+                  {aVenir.map((x) => <CarteSeance key={x.id} s={x} onAppel={appel} onChange={recharger} />)}
+                </>
+              )}
+              {passees.length > 0 && (
+                <>
+                  <h2 className="m-0 mt-2 text-[20px] font-extrabold text-[#0E1E4A]">Passées</h2>
+                  {passees.map((x) => <CarteSeance key={x.id} s={x} onAppel={appel} onChange={recharger} />)}
+                </>
+              )}
             </div>
           </div>
         )}
@@ -248,11 +368,11 @@ export default function SeancesPlanning() {
                   letterSpacing: '-.02em',
                 }}
               >
-                Janvier 2027
+                <span className="capitalize">{titreMois}</span>
               </h1>
               <div style={{ display: 'flex', gap: '8px', font: "700 18px 'Nunito', sans-serif", color: '#0E1E4A' }}>
-                <span style={{ cursor: 'pointer', padding: '0 6px' }}>‹</span>
-                <span style={{ cursor: 'pointer', padding: '0 6px' }}>›</span>
+                <button type="button" aria-label="Mois précédent" onClick={() => setMois(new Date(mois.getFullYear(), mois.getMonth() - 1, 1))} style={{ cursor: 'pointer', padding: '0 6px' }}>‹</button>
+                <button type="button" aria-label="Mois suivant" onClick={() => setMois(new Date(mois.getFullYear(), mois.getMonth() + 1, 1))} style={{ cursor: 'pointer', padding: '0 6px' }}>›</button>
               </div>
             </div>
 
@@ -297,16 +417,16 @@ export default function SeancesPlanning() {
                   gap: '4px',
                 }}
               >
-                {/* 4 cases d'alignement pour le début le vendredi */}
+                {/* Cases d'alignement avant le 1er du mois */}
                 {emptyDays.map((_, idx) => (
                   <div key={`empty-${idx}`} style={{ aspectRatio: '1' }} />
                 ))}
 
-                {janDays.map((c) => (
+                {jours.map((c) => (
                   <button
                     key={c.n}
                     type="button"
-                    onClick={() => setSelectedDay(c.n)}
+                    onClick={() => setJourChoisi(c.cle)}
                     style={{
                       aspectRatio: '1',
                       borderRadius: '12px',
@@ -339,70 +459,20 @@ export default function SeancesPlanning() {
               </div>
             </div>
 
-            {/* Fiche détaillée de la séance sélectionnée F1a */}
+            {/* Séances du jour sélectionné */}
             <span
-              style={{
-                font: "600 13px 'JetBrains Mono', monospace",
-                color: '#6A7189',
-                marginTop: '6px',
-              }}
+              style={{ font: "600 13px 'JetBrains Mono', monospace", color: '#6A7189', marginTop: '6px' }}
             >
-              {dateChoisie}
+              {dateLongue(jourChoisi).toLocaleUpperCase('fr')}
             </span>
 
-            <div
-              style={{
-                background: '#fff',
-                borderRadius: '20px',
-                padding: '16px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                borderLeft: '5px solid #E8742A',
-                boxShadow: '0 4px 16px rgba(14,30,74,.04)',
-              }}
-              className="md:p-6"
-            >
-              <span
-                style={{
-                  font: "800 18px 'Nunito', sans-serif",
-                  color: '#0E1E4A',
-                }}
-                className="md:text-[20px]"
-              >
-                Aucune séance affichée
-              </span>
-
-              <span
-                style={{
-                  font: "500 14px 'Nunito', sans-serif",
-                  color: '#6A7189',
-                }}
-              >
-                Le planning des séances n'est pas encore disponible.
-              </span>
-
-              <button
-                type="button"
-                onClick={() => navigate('/formateur/seances/scan-qr')}
-                style={{
-                  font: "700 15px 'Nunito', sans-serif",
-                  color: '#0E1E4A',
-                  marginTop: '6px',
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                className="hover:text-[#E8742A] transition-colors"
-              >
-                <span>Prendre les présences →</span>
-              </button>
-            </div>
+            {liste.erreur != null && <Erreur message={messageBackend(liste.erreur)} onRetry={liste.recharger} />}
+            {duJour.length === 0 && (
+              <div className="rounded-[20px] border-l-[5px] border-[#E8742A] bg-white p-4 shadow-[0_4px_16px_rgba(14,30,74,.04)] md:p-6">
+                <span className="text-[18px] font-extrabold text-[#0E1E4A] md:text-[20px]">Aucune séance ce jour</span>
+              </div>
+            )}
+            {duJour.map((x) => <CarteSeance key={x.id} s={x} onAppel={appel} onChange={recharger} />)}
           </div>
         )}
 

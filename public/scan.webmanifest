@@ -1,0 +1,20 @@
+{
+  "name": "GENIE UPB Scan",
+  "short_name": "GENIE Scan",
+  "description": "Application de scan des badges et du matériel du GENIE UPB.",
+  "lang": "fr",
+  "dir": "ltr",
+  "id": "/scan",
+  "start_url": "/scan",
+  "scope": "/scan",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0b1433",
+  "background_color": "#f8fbff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

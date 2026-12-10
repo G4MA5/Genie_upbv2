@@ -4,7 +4,7 @@
  * En production, définir VITE_EQUIPES_API_URL (URL du backend FastAPI « inscriptions-equipes »).
  * VITE_API_URL est réservé au backend Next.js (src/services/api.ts).
  */
-import type { Equipe, EspaceApi, Etudiant, Invitation, Referentiel } from '../types/espace';
+import type { AssiduiteApi, Equipe, EspaceApi, Etudiant, Invitation, Referentiel } from '../types/espace';
 
 const API_URL = (import.meta.env.VITE_EQUIPES_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const CLE_JETON = 'genie-token';
@@ -104,6 +104,7 @@ export const api = {
   // Espace
   referentiel: () => requete<Referentiel>('GET', '/api/referentiel'),
   espace: () => requete<EspaceApi>('GET', '/api/espace'),
+  assiduite: () => requete<AssiduiteApi>('GET', '/api/espace/assiduite'),
   modifierProfil: (hebergement: boolean) => requete<{ hebergement: boolean }>('PATCH', '/api/moi', { hebergement }),
   changerPhoto: (f: File) => requete<{ photo_url: string }>('POST', '/api/moi/photo', fichier(f)),
   supprimerPhoto: () => requete<{ photo_url: null }>('DELETE', '/api/moi/photo'),
