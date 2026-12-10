@@ -8,7 +8,6 @@ import { action, useEspaceCharge } from '../../contexts/EspaceContext';
 import { api } from '../../lib/api';
 import { LIBELLE_ETAT, NOM_CATEGORIE, casse, dateLongue, dateRelative, nomCourt, pluriel } from '../../lib/format';
 import type { MembreEquipe } from '../../types/espace';
-import { useCandidaturesOuvertes } from '../../services/candidatures';
 
 /**
  * ============================================================================
@@ -54,7 +53,6 @@ function CarteMembre({ m, index }: { m: MembreEquipe; index: number }) {
 }
 
 export default function MonEquipe() {
-  const candidaturesOuvertes = useCandidaturesOuvertes();
   const navigate = useNavigate();
   const { espace, rafraichir } = useEspaceCharge();
   const [guestModalOpen, setGuestModalOpen] = useState(false);
@@ -161,21 +159,19 @@ export default function MonEquipe() {
             <span className="font-extrabold text-[20px] text-[#6A7189]">›</span>
           </div>
 
-          {candidaturesOuvertes && (
-            <div
-              onClick={() => navigate('/espace/benevole')}
-              className="flex items-center gap-3 p-4 rounded-[20px] bg-white text-[#0A1430] border border-[#EEF1F7] cursor-pointer transition-transform duration-200 hover:-translate-y-1 shadow-[0_10px_30px_rgba(10,20,48,0.06)]"
-            >
-              <span className="w-[46px] h-[46px] shrink-0 rounded-[14px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white flex items-center justify-center font-extrabold text-[18px]">
-                <UserPlus size={20} strokeWidth={2.5} />
-              </span>
-              <div className="flex-1 flex flex-col gap-0.5">
-                <span className="font-extrabold text-[17px] text-[#0A1430]">Devenir bénévole</span>
-                <span className="font-medium text-[14px] text-[#6A7189]">Assister aux présentations et cérémonies du concours</span>
-              </div>
-              <span className="font-extrabold text-[20px] text-[#6A7189]">›</span>
+          <div
+            onClick={() => setGuestModalOpen(true)}
+            className="flex items-center gap-3 p-4 rounded-[20px] bg-white text-[#0A1430] border border-[#EEF1F7] cursor-pointer transition-transform duration-200 hover:-translate-y-1 shadow-[0_10px_30px_rgba(10,20,48,0.06)]"
+          >
+            <span className="w-[46px] h-[46px] shrink-0 rounded-[14px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white flex items-center justify-center font-extrabold text-[18px]">
+              <UserPlus size={20} strokeWidth={2.5} />
+            </span>
+            <div className="flex-1 flex flex-col gap-0.5">
+              <span className="font-extrabold text-[17px] text-[#0A1430]">Participer comme invité</span>
+              <span className="font-medium text-[14px] text-[#6A7189]">Assister aux présentations et cérémonies du concours</span>
             </div>
-          )}
+            <span className="font-extrabold text-[20px] text-[#6A7189]">›</span>
+          </div>
         </div>
 
         {modalInvite}
@@ -239,31 +235,29 @@ export default function MonEquipe() {
             </div>
           </div>
 
-          {candidaturesOuvertes && (
-            <div className="w-full p-5 sm:p-6 rounded-[24px] bg-[#0A1430] text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-[0_14px_34px_rgba(10,20,48,0.18)]">
-              <div className="flex items-center gap-4">
-                <span className="w-12 h-12 rounded-[16px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white flex items-center justify-center shrink-0 shadow-md">
-                  <UserPlus size={24} strokeWidth={2.5} />
+          <div className="w-full p-5 sm:p-6 rounded-[24px] bg-[#0A1430] text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-[0_14px_34px_rgba(10,20,48,0.18)]">
+            <div className="flex items-center gap-4">
+              <span className="w-12 h-12 rounded-[16px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white flex items-center justify-center shrink-0 shadow-md">
+                <UserPlus size={24} strokeWidth={2.5} />
+              </span>
+              <div className="flex flex-col gap-1">
+                <span className="font-extrabold text-[19px] sm:text-[20px] text-white leading-tight">
+                  Vous n'avez pas d'équipe pour concourir ?
                 </span>
-                <div className="flex flex-col gap-1">
-                  <span className="font-extrabold text-[19px] sm:text-[20px] text-white leading-tight">
-                    Vous n'avez pas d'équipe pour concourir ?
-                  </span>
-                  <span className="text-[14px] text-[#A9C2FF] leading-snug">
-                    Ne manquez pas l'événement : devenez bénévole et participez à son organisation.
-                  </span>
-                </div>
+                <span className="text-[14px] text-[#A9C2FF] leading-snug">
+                  Ne manquez pas l'événement : inscrivez-vous en tant qu'invité pour assister aux présentations et cérémonies officielles.
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('/espace/benevole')}
-                className="w-full md:w-auto px-5 py-3.5 rounded-[14px] bg-gradient-to-r from-[#FF9A3D] to-[#E8621A] text-white font-extrabold text-[15px] hover:opacity-95 active:scale-95 transition-all shadow-[0_6px_20px_rgba(232,98,26,0.35)] shrink-0 flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
-              >
-                <UserPlus size={18} strokeWidth={2.5} />
-                <span>Devenir bénévole</span>
-              </button>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => setGuestModalOpen(true)}
+              className="w-full md:w-auto px-5 py-3.5 rounded-[14px] bg-gradient-to-r from-[#FF9A3D] to-[#E8621A] text-white font-extrabold text-[15px] hover:opacity-95 active:scale-95 transition-all shadow-[0_6px_20px_rgba(232,98,26,0.35)] shrink-0 flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus size={18} strokeWidth={2.5} />
+              <span>S'inscrire en tant qu'invité</span>
+            </button>
+          </div>
         </div>
 
         {modalInvite}
