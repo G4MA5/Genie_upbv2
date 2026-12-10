@@ -16,7 +16,6 @@ import {
   nomComplet,
   pluriel,
 } from '../../lib/format';
-import { useCandidaturesOuvertes } from '../../services/candidatures';
 
 /**
  * ============================================================================
@@ -35,7 +34,6 @@ interface Action {
 }
 
 export default function DashboardCandidat() {
-  const candidaturesOuvertes = useCandidaturesOuvertes();
   const navigate = useNavigate();
   const { espace, referentiel } = useEspaceCharge();
   const [guestModalOpen, setGuestModalOpen] = useState(false);
@@ -349,7 +347,7 @@ export default function DashboardCandidat() {
           Formations disponibles après la validation de votre équipe.
         </div>
 
-        {!equipe && candidaturesOuvertes && (
+        {!equipe && (
           <div className="shrink-0 rounded-[22px] bg-gradient-to-br from-[#0A1430] via-[#0E1A3D] to-[#14234D] p-4 text-white shadow-[0_12px_30px_rgba(10,20,48,0.18)] border border-white/10 flex flex-col gap-3 mt-1">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF9A3D] to-[#E8621A] text-white shadow-sm">
@@ -359,18 +357,18 @@ export default function DashboardCandidat() {
                 <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider text-[#FF9A3D]">
                   Sans équipe pour concourir ?
                 </span>
-                <h4 className="font-extrabold text-[15px] text-white leading-tight">Devenez bénévole</h4>
+                <h4 className="font-extrabold text-[15px] text-white leading-tight">Participez en tant qu'invité</h4>
                 <p className="text-[12px] text-white/70 mt-1 leading-snug">
-                  Rejoignez l'organisation de l'événement : sécurité, accueil, repas, matériel.
+                  Assistez aux cérémonies officielles et découvrez les projets présentés.
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => navigate('/espace/benevole')}
+              onClick={() => setGuestModalOpen(true)}
               className="w-full flex items-center justify-between py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-white font-extrabold text-[13px] transition-all cursor-pointer"
             >
-              <span className="text-[#FF9A3D]">Devenir bénévole</span>
+              <span className="text-[#FF9A3D]">S'inscrire en tant qu'invité</span>
               <span className="w-7 h-7 rounded-[8px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] flex items-center justify-center text-white text-[13px] shadow-sm">
                 →
               </span>

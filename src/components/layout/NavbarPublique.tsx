@@ -135,12 +135,18 @@ export const NavbarPublique: React.FC = () => {
             </div>
 
             {/* Bouton Inscription (Mon espace quand le candidat est déjà connecté) */}
-            {(connecte || candidaturesOuvertes) && (
+            <Link
+              to={connecte ? '/espace/dashboard' : '/inscription'}
+              className="min-h-[40px] px-5 rounded-full bg-white hover:bg-white/95 text-[#0E1E4A] font-semibold text-[16px] flex items-center justify-center shadow-sm active:scale-95 transition-all whitespace-nowrap"
+            >
+              {connecte ? 'Mon espace' : 'Inscription'}
+            </Link>
+            {!connecte && candidaturesOuvertes && (
               <Link
-                to={connecte ? '/espace/dashboard' : '/espace/benevole'}
-                className="min-h-[40px] px-5 rounded-full bg-white hover:bg-white/95 text-[#0E1E4A] font-semibold text-[16px] flex items-center justify-center shadow-sm active:scale-95 transition-all whitespace-nowrap"
+                to="/espace/benevole"
+                className="min-h-[40px] px-4 rounded-full border border-white/60 text-white hover:bg-white/10 font-semibold text-[15px] flex items-center justify-center active:scale-95 transition-all whitespace-nowrap"
               >
-                {connecte ? 'Mon espace' : 'Devenir bénévole'}
+                Devenir bénévole
               </Link>
             )}
           </nav>
@@ -175,14 +181,12 @@ export const NavbarPublique: React.FC = () => {
               <img src={logoUpb} alt="GÉNIE UPB" className="h-[46px] w-auto drop-shadow-[0_6px_14px_rgba(10,20,48,0.35)]" />
             </Link>
 
-            {(connecte || candidaturesOuvertes) && (
-              <Link
-                to={connecte ? '/espace/dashboard' : '/espace/benevole'}
-                className="justify-self-end min-h-[44px] px-3.5 rounded-[14px] border-[3px] border-white bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white font-black text-sm flex items-center shadow-[0_10px_24px_rgba(232,98,26,0.35)] active:scale-95 transition-transform"
-              >
-                {connecte ? 'Mon espace' : 'Devenir bénévole'}
-              </Link>
-            )}
+            <Link
+              to={connecte ? '/espace/dashboard' : '/inscription'}
+              className="justify-self-end min-h-[44px] px-3.5 rounded-[14px] border-[3px] border-white bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white font-black text-sm flex items-center shadow-[0_10px_24px_rgba(232,98,26,0.35)] active:scale-95 transition-transform"
+            >
+              {connecte ? 'Mon espace' : "S'inscrire"}
+            </Link>
           </div>
         </header>
       )}

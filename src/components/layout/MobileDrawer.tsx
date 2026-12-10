@@ -84,20 +84,23 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ onClose }) => {
         </nav>
 
         {/* Bouton S'inscrire orange en bas */}
-        <div className="mt-auto pt-8 pb-2 flex">
-          {(connecte || candidaturesOuvertes) && (
-            <Link
-              to={connecte ? '/espace/dashboard' : '/espace/benevole'}
-              onClick={onClose}
-              style={{
-                opacity: 0,
-                transform: 'translateX(-30px)',
-                animation: 'mIn .5s cubic-bezier(.2,.8,.2,1) 480ms forwards',
-              }}
-              className="self-start min-h-[54px] h-[54px] px-[22px] rounded-[14px] border-[3px] border-white bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white font-black text-[18px] flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,98,26,0.35)] active:scale-95 transition-transform whitespace-nowrap"
-            >
-              <span>{connecte ? 'Mon espace' : 'Devenir bénévole'}</span>
-              <span>→</span>
+        <div className="mt-auto pt-8 pb-2 flex flex-col items-start gap-3">
+          <Link
+            to={connecte ? '/espace/dashboard' : '/inscription'}
+            onClick={onClose}
+            style={{
+              opacity: 0,
+              transform: 'translateX(-30px)',
+              animation: 'mIn .5s cubic-bezier(.2,.8,.2,1) 480ms forwards',
+            }}
+            className="self-start min-h-[54px] h-[54px] px-[22px] rounded-[14px] border-[3px] border-white bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] text-white font-black text-[18px] flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,98,26,0.35)] active:scale-95 transition-transform whitespace-nowrap"
+          >
+            <span>{connecte ? 'Mon espace' : "S'inscrire"}</span>
+            <span>→</span>
+          </Link>
+          {!connecte && candidaturesOuvertes && (
+            <Link to="/espace/benevole" onClick={onClose} className="min-h-[44px] flex items-center font-bold text-[16px] text-[#C9D6F5] underline">
+              Devenir bénévole
             </Link>
           )}
         </div>
