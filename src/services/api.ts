@@ -5,6 +5,8 @@ export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost
 export const BADGES_URL: string = import.meta.env.VITE_BADGES_URL ?? API_URL;
 
 const TOKEN_KEY = 'genie_upb_token';
+const REFRESH_KEY = 'genie_upb_refresh';
+const EXPIRE_KEY = 'genie_upb_expire';
 
 export const jeton = {
   lire(): string | null {
@@ -17,9 +19,41 @@ export const jeton = {
   ecrire(valeur: string | null) {
     try {
       if (valeur) localStorage.setItem(TOKEN_KEY, valeur);
-      else localStorage.removeItem(TOKEN_KEY);
+      else {
+        // Sans jeton, plus de renouvellement possible : on efface tout.
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+        localStorage.removeItem(EXPIRE_KEY);
+      }
     } catch {
       /* stockage indisponible */
+    }
+  },
+  /** Garde de quoi renouveler la session du personnel (fin du jeton en secondes). */
+  ecrireRenouvellement(refresh: string | null | undefined, expireEnSecondes: number | null | undefined) {
+    try {
+      if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
+      else localStorage.removeItem(REFRESH_KEY);
+      if (expireEnSecondes) localStorage.setItem(EXPIRE_KEY, String(expireEnSecondes * 1000));
+      else localStorage.removeItem(EXPIRE_KEY);
+    } catch {
+      /* stockage indisponible */
+    }
+  },
+  /** Fin du jeton en millisecondes, ou null si la session n'est pas renouvelable. */
+  expiration(): number | null {
+    try {
+      const v = Number(localStorage.getItem(EXPIRE_KEY));
+      return localStorage.getItem(REFRESH_KEY) && v > 0 ? v : null;
+    } catch {
+      return null;
+    }
+  },
+  refresh(): string | null {
+    try {
+      return localStorage.getItem(REFRESH_KEY);
+    } catch {
+      return null;
     }
   },
 };
@@ -85,8 +119,14 @@ async function envoyer(path: string, opts: Options): Promise<Response> {
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && !opts.public) {
       jeton.ecrire(null);
-      const cible = window.location.pathname.startsWith('/admin') ? '/admin/connexion' : '/connexion';
-      if (window.location.pathname !== cible) window.location.assign(cible);
+      const chemin = window.location.pathname;
+      // Les bénévoles (scan, candidature, badge) se reconnectent dans l'application bénévole (/scan).
+      const cible = chemin.startsWith('/scan') || chemin.startsWith('/espace/benevole') || chemin.startsWith('/espace/badge')
+        ? '/scan'
+        : chemin.startsWith('/admin')
+          ? '/admin/connexion'
+          : '/connexion';
+      if (chemin !== cible.split('?')[0]) window.location.assign(cible);
     }
     if (res.status === 403 && data?.code === MDP_A_CHANGER && window.location.pathname !== PAGE_MOT_DE_PASSE) {
       window.location.assign(PAGE_MOT_DE_PASSE);
@@ -108,4 +148,18 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
 export async function apiBlob(path: string, opts: Options = {}): Promise<{ blob: Blob; headers: Headers }> {
   const res = await envoyer(path, opts);
   return { blob: await res.blob(), headers: res.headers };
+}
+
+/** Renouvelle la session du personnel avec le jeton de renouvellement. Renvoie false si elle est perdue. */
+export async function renouvelerSession(): Promise<boolean> {
+  const refresh = jeton.refresh();
+  if (!refresh) return false;
+  const rep = await api<{ token: string; refresh_token: string; expires_at: number | null }>('/api/connexion/renouveler', {
+    method: 'POST',
+    body: { refresh_token: refresh },
+    public: true,
+  });
+  jeton.ecrire(rep.token);
+  jeton.ecrireRenouvellement(rep.refresh_token, rep.expires_at);
+  return true;
 }

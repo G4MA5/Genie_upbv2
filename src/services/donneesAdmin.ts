@@ -1,14 +1,13 @@
+import { useState } from 'react';
 import { api as apiEquipes } from '../lib/api';
-import { useRessource } from './cache';
-import { useDroits } from './droits';
+import { invaliderCache, useRessource } from './cache';
+import { messageBackend, useDroits } from './droits';
 import { LIBELLES_ROLES } from './personnel';
-import { EquipeSuivie, suiviApi } from './suivi';
+import { DecisionEquipe, EquipeSuivie, suiviApi } from './suivi';
 
 // Donnees reelles partagees par les ecrans d'administration.
 
 export const PAS_DISPONIBLE = "Cette donnée n'est pas encore disponible.";
-export const DECISION_INDISPONIBLE =
-  "La validation et le refus ne sont pas encore disponibles depuis le site : rien n'a été enregistré.";
 
 /** Dates et concours publics (service des inscriptions). */
 export function useReferentiel() {
@@ -31,6 +30,53 @@ export function useSuivi() {
   });
 
   return { ...suivi, equipes, autorise: droits?.equipes_suivre ?? false };
+}
+
+const MESSAGE_DECISION: Record<DecisionEquipe, string> = {
+  valider: 'validée',
+  refuser: 'refusée',
+  attente: 'mise en liste d’attente',
+};
+
+/** Valider, refuser, mettre en attente. Le droit affiche ici est recontrole par le serveur. */
+export function useDecisionEquipe(recharger: () => void) {
+  const { droits } = useDroits();
+  const [enCours, setEnCours] = useState(false);
+
+  const peutDecider = (idCategorie: number) =>
+    !!droits?.equipes_modifier &&
+    (droits.categories_modifiables === null || droits.categories_modifiables.includes(idCategorie));
+
+  /** Renvoie le message a afficher ; ne leve pas. */
+  const decider = async (equipe: { id: number; nom: string }, action: DecisionEquipe, motif?: string) => {
+    setEnCours(true);
+    try {
+      const r = await suiviApi.decider(equipe.id, action, motif);
+      const badges = r.badges !== undefined ? ` ${r.emails_envoyes ?? 0} badge(s) envoyé(s) sur ${r.badges}.` : '';
+      return { ok: true, message: `Équipe ${equipe.nom} ${MESSAGE_DECISION[action]}.${badges}` };
+    } catch (e) {
+      return { ok: false, message: messageBackend(e as Error) };
+    } finally {
+      invaliderCache('suivi');
+      recharger();
+      setEnCours(false);
+    }
+  };
+
+  return { peutDecider, decider, enCours };
+}
+
+/** Avertissement quand valider depasse le nombre de places de la categorie. N'empeche rien. */
+export function useAlerteQuota() {
+  const categories = useSuivi().donnees?.categories ?? [];
+  const concours = useReferentiel().donnees?.concours ?? [];
+  return (idCategorie: number): string | null => {
+    const c = categories.find((x) => x.id === idCategorie);
+    if (!c) return null;
+    const places = concours.find((x) => libelleCategorie(x.categorie) === libelleCategorie(c.titre))?.max_equipes;
+    if (places == null || c.validee < places) return null;
+    return `Attention : ${c.validee} équipes sont déjà validées en ${libelleCategorie(c.titre)}, pour ${places} places.`;
+  };
 }
 
 /** Nom, initiales et role de la personne connectee (carte de profil des en-tetes). */

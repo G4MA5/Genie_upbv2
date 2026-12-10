@@ -18,12 +18,14 @@ import { PageLoader } from "../../components/ui/PageLoader";
 import { Erreur } from "../../components/ui/EtatRequete";
 import { Pagination, usePagination } from "../../components/ui/Pagination";
 import { messageBackend } from "../../services/droits";
-import { estIncompleteAvecPlaces, EtatEquipe } from "../../services/suivi";
+import { DecisionEquipe, estIncompleteAvecPlaces, EtatEquipe } from "../../services/suivi";
+import { ModaleDecision } from "../../components/admin/ModaleDecision";
 import {
   chefDe,
   dateCourte,
-  DECISION_INDISPONIBLE,
   libelleCategorie,
+  useAlerteQuota,
+  useDecisionEquipe,
   useSuivi,
 } from "../../services/donneesAdmin";
 
@@ -31,6 +33,7 @@ import {
 
 type Statut =
   | "En attente de validation"
+  | "Liste d’attente"
   | "Validée"
   | "Brouillon"
   | "Rejetée";
@@ -41,6 +44,7 @@ interface Equipe {
   categorie: string;
   filiere: string;
   chef: string;
+  idCategorie: number;
   membres: number;
   minimum: number | null;
   date: string;
@@ -51,6 +55,7 @@ interface Equipe {
 const statutParEtat: Record<EtatEquipe, Statut> = {
   brouillon: "Brouillon",
   soumise: "En attente de validation",
+  attente: "Liste d’attente",
   validee: "Validée",
   refusee: "Rejetée",
 };
@@ -58,6 +63,7 @@ const statutParEtat: Record<EtatEquipe, Statut> = {
 const filtresStatut = [
   "Toutes",
   "En attente de validation",
+  "Liste d’attente",
   "Validée",
   "Brouillon",
   "Rejetée",
@@ -70,6 +76,8 @@ type FiltreStatut = (typeof filtresStatut)[number];
 const statutStyles: Record<Statut, string> = {
   "En attente de validation":
     "bg-orange-50 text-orange-700 border-orange-200",
+  "Liste d’attente":
+    "bg-amber-50 text-amber-800 border-amber-300",
   "Validée":
     "bg-emerald-50 text-emerald-700 border-emerald-200",
   "Brouillon":
@@ -98,6 +106,7 @@ export default function ValidationEquipes() {
       categorie: libelleCategorie(e.categorie.titre),
       filiere: chef?.filiere ?? "Non renseignée",
       chef: chef ? `${chef.prenom} ${chef.nom}` : "Non renseigné",
+      idCategorie: e.categorie.id,
       membres: e.nombre_membres,
       minimum: e.min_membres,
       date: dateCourte(e.soumise_le) || "Non soumise",
@@ -115,11 +124,12 @@ export default function ValidationEquipes() {
   const [categorie, setCategorie] = useState("Toutes");
   const [placesLibres, setPlacesLibres] = useState(false);
 
-  const [equipeARejeter, setEquipeARejeter] =
-    useState<Equipe | null>(null);
+  const [decision, setDecision] = useState<{ equipe: Equipe; action: DecisionEquipe } | null>(null);
+  const { peutDecider, decider, enCours } = useDecisionEquipe(suivi.recharger);
+  const alerteQuota = useAlerteQuota();
 
   const [motif, setMotif] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
 
   // STATISTIQUES
 
@@ -170,17 +180,26 @@ export default function ValidationEquipes() {
     `${recherche}|${statut}|${categorie}|${placesLibres}`
   );
 
-  // VALIDATION ET REJET : pas encore disponibles depuis le site
+  // DECISIONS
 
-  function validerEquipe() {
-    setMessage(DECISION_INDISPONIBLE);
-  }
-
-  function rejeterEquipe() {
-    setEquipeARejeter(null);
+  const ouvrir = (equipe: Equipe, action: DecisionEquipe) => {
+    setDecision({ equipe, action });
     setMotif("");
-    setMessage(DECISION_INDISPONIBLE);
+    setMessage(null);
+  };
+
+  async function confirmer() {
+    if (!decision) return;
+    const r = await decider(decision.equipe, decision.action, motif.trim());
+    setDecision(null);
+    setMotif("");
+    setMessage(r);
   }
+
+  const peutValider = (e: Equipe) =>
+    peutDecider(e.idCategorie) && (e.statut === "En attente de validation" || e.statut === "Liste d’attente");
+  const peutAttendre = (e: Equipe) => peutDecider(e.idCategorie) && e.statut === "En attente de validation";
+  const peutRefuser = (e: Equipe) => peutValider(e) || (peutDecider(e.idCategorie) && e.statut === "Validée");
 
   if (suivi.chargement) return <PageLoader />;
 
@@ -280,7 +299,7 @@ export default function ValidationEquipes() {
                 {c.total}
               </p>
               <p className="mt-1 text-xs font-bold text-slate-500">
-                {c.soumise} en attente · {c.validee} validées · {c.brouillon} brouillons · {c.refusee} rejetées
+                {c.soumise} à traiter · {c.attente} en liste d’attente · {c.validee} validées · {c.brouillon} brouillons · {c.refusee} rejetées
               </p>
             </div>
           ))}
@@ -407,13 +426,13 @@ export default function ValidationEquipes() {
       {message && (
         <div
           role="status"
-          className="flex items-start justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-800"
+          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-bold ${message.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700"}`}
         >
-          <span>{message}</span>
+          <span>{message.message}</span>
 
           <button
             type="button"
-            onClick={() => setMessage("")}
+            onClick={() => setMessage(null)}
             aria-label="Fermer la notification"
           >
             <X size={17} />
@@ -508,11 +527,10 @@ export default function ValidationEquipes() {
                   <td className="px-4 py-5">
                     <div className="flex items-center gap-2">
 
-                      {equipe.statut !== "Validée" &&
-                        equipe.statut !== "Rejetée" && (
+                      {peutValider(equipe) && (
                           <button
                             type="button"
-                            onClick={validerEquipe}
+                            onClick={() => ouvrir(equipe, "valider")}
                             className="rounded-lg bg-emerald-500 p-2 text-white hover:bg-emerald-600"
                             title="Valider"
                             aria-label={`Valider ${equipe.nom}`}
@@ -530,13 +548,22 @@ export default function ValidationEquipes() {
                         <ArrowRight size={17} />
                       </Link>
 
-                      {equipe.statut !== "Rejetée" && (
+                      {peutAttendre(equipe) && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setEquipeARejeter(equipe);
-                            setMotif("");
-                          }}
+                          onClick={() => ouvrir(equipe, "attente")}
+                          className="rounded-lg bg-amber-50 p-2 text-amber-700 hover:bg-amber-100"
+                          title="Mettre en liste d’attente"
+                          aria-label={`Mettre ${equipe.nom} en liste d’attente`}
+                        >
+                          <Clock3 size={17} />
+                        </button>
+                      )}
+
+                      {peutRefuser(equipe) && (
+                        <button
+                          type="button"
+                          onClick={() => ouvrir(equipe, "refuser")}
                           className="rounded-lg bg-red-50 p-2 text-red-500 hover:bg-red-100"
                           title="Rejeter"
                           aria-label={`Rejeter ${equipe.nom}`}
@@ -596,11 +623,10 @@ export default function ValidationEquipes() {
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2">
-                {equipe.statut !== "Validée" &&
-                  equipe.statut !== "Rejetée" && (
+                {peutValider(equipe) && (
                     <button
                       type="button"
-                      onClick={validerEquipe}
+                      onClick={() => ouvrir(equipe, "valider")}
                       className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-white"
                     >
                       <Check size={16} />
@@ -616,13 +642,21 @@ export default function ValidationEquipes() {
                   <ArrowRight size={16} />
                 </Link>
 
-                {equipe.statut !== "Rejetée" && (
+                {peutAttendre(equipe) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setEquipeARejeter(equipe);
-                      setMotif("");
-                    }}
+                    onClick={() => ouvrir(equipe, "attente")}
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-800"
+                  >
+                    <Clock3 size={16} />
+                    Mettre en attente
+                  </button>
+                )}
+
+                {peutRefuser(equipe) && (
+                  <button
+                    type="button"
+                    onClick={() => ouvrir(equipe, "refuser")}
                     className="inline-flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-xs font-bold text-red-600"
                   >
                     <XCircle size={16} />
@@ -653,92 +687,19 @@ export default function ValidationEquipes() {
 
       </section>
 
-      {/* MODALE DE REJET */}
+      {/* MODALE DE DECISION */}
 
-      {equipeARejeter && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0A1430]/70 p-4"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
-              setEquipeARejeter(null);
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="rejet-title"
-            className="w-full max-w-md rounded-[24px] bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-500">
-                <XCircle size={25} />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setEquipeARejeter(null)}
-                aria-label="Fermer"
-                className="rounded-lg p-2 hover:bg-slate-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <h2
-              id="rejet-title"
-              className="mt-5 text-xl font-black text-[#0A1430]"
-            >
-              Rejeter la candidature
-            </h2>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Équipe :{" "}
-              <strong>{equipeARejeter.nom}</strong>
-            </p>
-
-            <label className="mt-5 block">
-              <span className="mb-2 block text-sm font-bold">
-                Motif du rejet
-              </span>
-
-              <textarea
-                value={motif}
-                onChange={(e) =>
-                  setMotif(e.target.value)
-                }
-                rows={4}
-                placeholder="Précisez le motif du rejet..."
-                className="w-full resize-none rounded-xl border border-slate-200 p-4 text-sm outline-none focus:border-[#2F6BF0]"
-              />
-            </label>
-
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => setEquipeARejeter(null)}
-                className="flex-1 rounded-xl bg-slate-100 px-4 py-3 text-sm font-extrabold"
-              >
-                Annuler
-              </button>
-
-              <button
-                type="button"
-                disabled={!motif.trim()}
-                onClick={rejeterEquipe}
-                className="flex-1 rounded-xl bg-[#EF4444] px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Confirmer le rejet
-              </button>
-            </div>
-
-            <p className="mt-4 text-xs text-slate-400">
-              La validation et le refus ne sont pas encore
-              disponibles : rien ne sera enregistré.
-            </p>
-          </div>
-        </div>
+      {decision && (
+        <ModaleDecision
+          action={decision.action}
+          equipe={decision.equipe.nom}
+          motif={motif}
+          alerte={alerteQuota(decision.equipe.idCategorie)}
+          onMotif={setMotif}
+          enCours={enCours}
+          onAnnuler={() => setDecision(null)}
+          onConfirmer={confirmer}
+        />
       )}
 
     </div>

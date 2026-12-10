@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardCheck, ArrowLeft, Info } from 'lucide-react';
+import { api, ApiError } from '../../../lib/api';
+import type { AssiduiteApi } from '../../../types/espace';
 
 /**
  * ============================================================================
@@ -12,23 +14,33 @@ import { ClipboardCheck, ArrowLeft, Info } from 'lucide-react';
  * - Historique des émargements (état vide avant le démarrage des formations)
  */
 
-interface AttendanceRecord {
-  id: string;
-  t: string;
-  d: string;
-  s: string;
-  bg: string;
-  fg: string;
-}
-
-// Liste réelle d'émargements : initialement vide avant le démarrage effectif des ateliers
-const ATTENDANCE_LIST: AttendanceRecord[] = [];
+const dateFr = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
 export default function AssiduitePresence() {
   const navigate = useNavigate();
-  const totalSessions = ATTENDANCE_LIST.length;
-  const presentCount = ATTENDANCE_LIST.filter((a) => a.s === 'Présent').length;
-  const assiduiteMoi = totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : null;
+  const [donnees, setDonnees] = useState<AssiduiteApi | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [choix, setChoix] = useState(0);
+
+  useEffect(() => {
+    let actif = true;
+    api
+      .assiduite()
+      .then((d) => actif && setDonnees(d))
+      .catch((e) => actif && setErreur(e instanceof ApiError ? e.message : "Impossible de charger tes présences."));
+    return () => {
+      actif = false;
+    };
+  }, []);
+
+  const equipe = donnees?.equipes[Math.min(choix, Math.max((donnees?.equipes.length ?? 1) - 1, 0))] ?? null;
+  const seances = equipe ? [...equipe.moi.seances].reverse() : [];
+  const totalSessions = equipe?.nombre_seances ?? 0;
+  const presentCount = equipe?.moi.presents ?? 0;
+  const assiduiteMoi = equipe?.moi.taux ?? null;
+  const assiduiteEquipe = equipe?.equipe.taux ?? null;
+  const chargement = donnees === null && erreur === null;
 
   return (
     <div className="flex-1 w-full min-h-screen bg-[#F6F8FC] flex flex-col font-['Nunito',sans-serif] animate-fadeIn">
@@ -50,6 +62,23 @@ export default function AssiduitePresence() {
             Mon assiduité
           </h1>
         </div>
+
+        {donnees && donnees.equipes.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Choisir une équipe">
+            {donnees.equipes.map((e, i) => (
+              <button
+                key={e.id}
+                type="button"
+                role="tab"
+                aria-selected={i === choix}
+                onClick={() => setChoix(i)}
+                className={`px-4 py-2 rounded-full text-[13px] font-extrabold ${i === choix ? 'bg-[#0A1430] text-white' : 'bg-white border border-[#DFE3EB] text-[#52617E]'}`}
+              >
+                {e.nom}{e.categorie ? ` · ${e.categorie}` : ''}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Grille 2 colonnes équilibrée sur grand écran */}
         <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -73,7 +102,7 @@ export default function AssiduitePresence() {
                 </div>
                 <span className="font-extrabold text-[16px] text-[#0A1430]">Moi</span>
                 <span className="font-medium text-[12px] text-[#6A7189] -mt-1">
-                  {totalSessions > 0 ? `${presentCount}/${totalSessions} séance(s)` : 'En attente'}
+                  {chargement ? 'Chargement...' : totalSessions > 0 ? `${presentCount}/${totalSessions} séance(s)` : 'Aucune séance terminée'}
                 </span>
               </div>
 
@@ -82,18 +111,18 @@ export default function AssiduitePresence() {
                 <div
                   className="w-[104px] h-[104px] rounded-full flex items-center justify-center"
                   style={{
-                    background: totalSessions > 0
-                      ? 'conic-gradient(#E8B33D 0 0%, #EEECE6 0%)'
+                    background: assiduiteEquipe !== null
+                      ? `conic-gradient(#E8B33D 0 ${assiduiteEquipe}%, #EEECE6 ${assiduiteEquipe}%)`
                       : '#EEECE6',
                   }}
                 >
                   <div className="w-[80px] h-[80px] rounded-full bg-white flex items-center justify-center font-black text-[22px] text-[#0A1430]">
-                    —
+                    {assiduiteEquipe !== null ? `${assiduiteEquipe} %` : '—'}
                   </div>
                 </div>
                 <span className="font-extrabold text-[16px] text-[#0A1430]">Mon équipe</span>
                 <span className="font-medium text-[12px] text-[#6A7189] -mt-1">
-                  En attente
+                  {equipe ? equipe.nom : 'Aucune équipe'}
                 </span>
               </div>
             </div>
@@ -102,7 +131,7 @@ export default function AssiduitePresence() {
             <div className="flex gap-3 p-4 px-5 rounded-[20px] bg-[#E9ECF5] text-[#0A1430] font-medium text-[15px] leading-[1.5] shadow-sm items-start">
               <Info size={18} className="shrink-0 text-[#2F6BF0] mt-0.5" />
               <span>
-                Présentiel : badge scanné à l'entrée par le formateur. À distance : présence enregistrée automatiquement à la connexion.
+                Ta présence est enregistrée quand ton badge est scanné à l'entrée de la séance. Une séance sans scan compte comme une absence. Les séances à venir ne comptent pas.
               </span>
             </div>
           </div>
@@ -115,8 +144,10 @@ export default function AssiduitePresence() {
               </span>
             </div>
 
-            {ATTENDANCE_LIST.length > 0 ? (
-              ATTENDANCE_LIST.map((a, idx) => (
+            {erreur ? (
+              <p role="alert" className="p-6 font-bold text-[14px] text-[#C41A3D]">{erreur}</p>
+            ) : seances.length > 0 ? (
+              seances.map((a, idx) => (
                 <div
                   key={a.id}
                   className={`min-h-[68px] p-4 px-5 flex gap-3.5 items-center ${
@@ -125,17 +156,19 @@ export default function AssiduitePresence() {
                 >
                   <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                     <span className="font-bold text-[16px] text-[#121628] leading-snug truncate">
-                      {a.t}
+                      {a.titre ?? 'Séance de formation'}
                     </span>
                     <span className="font-medium text-[13px] text-[#6A7189] truncate">
-                      {a.d}
+                      {dateFr(a.date)}
+                      {a.heure_debut ? ` · ${a.heure_debut}` : ''}
+                      {a.lieu ? ` · ${a.lieu}` : ''}
                     </span>
                   </div>
                   <span
-                    style={{ backgroundColor: a.bg, color: a.fg }}
+                    style={a.present ? { backgroundColor: '#DDF7E9', color: '#08784B' } : { backgroundColor: '#FBE6E3', color: '#C8372D' }}
                     className="px-3 py-1 rounded-full font-black text-[13px] shrink-0"
                   >
-                    {a.s}
+                    {a.present ? 'Présent' : 'Absent'}
                   </span>
                 </div>
               ))
@@ -146,10 +179,10 @@ export default function AssiduitePresence() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="font-extrabold text-[17px] text-[#0A1430]">
-                    Aucune présence enregistrée pour le moment
+                    {chargement ? 'Chargement...' : equipe ? 'Aucune séance terminée pour le moment' : "Tu n'as pas encore d'équipe"}
                   </span>
                   <span className="font-medium text-[14px] text-[#6A7189] max-w-[380px] leading-relaxed">
-                    Les ateliers de formation débuteront prochainement. Vos émargements apparaîtront ici automatiquement dès votre première séance.
+                    {equipe ? 'Tes présences apparaîtront ici après chaque séance terminée.' : "L'assiduité est suivie une fois ton équipe créée."}
                   </span>
                 </div>
               </div>

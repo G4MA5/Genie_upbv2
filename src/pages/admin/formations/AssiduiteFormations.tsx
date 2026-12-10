@@ -10,7 +10,11 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-import { initiales, PAS_DISPONIBLE, useSuivi } from "../../../services/donneesAdmin";
+import { Erreur } from "../../../components/ui/EtatRequete";
+import { useRessource } from "../../../services/cache";
+import { messageBackend, useDroits } from "../../../services/droits";
+import { formationsApi } from "../../../services/formations";
+import { initiales } from "../../../services/donneesAdmin";
 import { Pagination, usePagination } from "../../../components/ui/Pagination";
 
 // ======================================
@@ -36,26 +40,36 @@ export default function AssiduiteFormations() {
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState<Filtre>("Toutes");
 
-  const suivi = useSuivi();
+  const { droits } = useDroits();
+  const assiduite = useRessource(
+    droits?.equipes_suivre ? "assiduite:toutes" : null,
+    () => formationsApi.assiduite(),
+    30_000
+  );
   const seuil = 70;
 
-  // Les équipes sont réelles ; les présences ne sont pas encore disponibles.
-  const equipesFiltrees =
-    filtre !== "Toutes"
-      ? []
-      : suivi.equipes
-          .map((e, index) => ({
-            id: e.id,
-            nom: e.nom,
-            initiales: initiales(e.nom),
-            membres: e.nombre_membres,
-            couleur: couleurs[index % couleurs.length],
-          }))
-          .filter((equipe) =>
-            equipe.nom
-              .toLocaleLowerCase("fr")
-              .includes(recherche.toLocaleLowerCase("fr"))
-          );
+  // Présences réelles : badges scannés au poste de présence, séances terminées seulement.
+  const toutes = (assiduite.donnees?.equipes ?? []).map((e, index) => ({
+    id: e.id,
+    nom: e.nom,
+    initiales: initiales(e.nom),
+    membres: e.nombre_membres,
+    seances: e.nombre_seances,
+    taux: e.taux,
+    presents: e.membres.reduce((n, m) => n + m.presents, 0),
+    couleur: couleurs[index % couleurs.length],
+  }));
+  const avecTaux = toutes.filter((e) => e.taux !== null);
+  const conformes = avecTaux.filter((e) => (e.taux ?? 0) >= seuil).length;
+  const sousSeuil = avecTaux.length - conformes;
+  const attendues = toutes.reduce((n, e) => n + e.seances * e.membres, 0);
+  const presentes = toutes.reduce((n, e) => n + e.presents, 0);
+  const tauxGlobal = attendues > 0 ? Math.round((100 * presentes) / attendues) : null;
+  const nbSeances = Math.max(0, ...(assiduite.donnees?.categories ?? []).map((c) => c.nombre_seances));
+
+  const equipesFiltrees = toutes
+    .filter((e) => filtre === "Toutes" || (e.taux !== null && (filtre === "Conformes" ? e.taux >= seuil : e.taux < seuil)))
+    .filter((equipe) => equipe.nom.toLocaleLowerCase("fr").includes(recherche.toLocaleLowerCase("fr")));
 
   const pagination = usePagination(equipesFiltrees, `${recherche}|${filtre}`);
 
@@ -88,6 +102,12 @@ export default function AssiduiteFormations() {
         </p>
       </div>
 
+      {assiduite.erreur ? (
+        <div className="mt-6">
+          <Erreur message={messageBackend(assiduite.erreur)} onRetry={assiduite.recharger} />
+        </div>
+      ) : null}
+
       {/* STATISTIQUES */}
 
       <section className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-[1.4fr_1fr_1fr]">
@@ -100,13 +120,16 @@ export default function AssiduiteFormations() {
           </span>
 
           <strong className="mt-3 block font-mono text-[62px] font-extrabold leading-none">
-            –
+            {tauxGlobal === null ? "–" : `${tauxGlobal} %`}
           </strong>
 
-          <div className="mt-5 h-[9px] overflow-hidden rounded-full bg-[#364468]" />
+          <div className="mt-5 h-[9px] overflow-hidden rounded-full bg-[#364468]">
+            <div className="h-full rounded-full bg-[#F2C45A]" style={{ width: `${tauxGlobal ?? 0}%` }} />
+          </div>
 
           <p className="mt-3 text-[13px] text-[#D4DDF5]">
-            Objectif minimum : {seuil} % · taux pas encore disponible
+            Objectif minimum : {seuil} %
+            {assiduite.chargement ? " · chargement..." : tauxGlobal === null ? " · aucune séance terminée" : ` · ${nbSeances} séance${nbSeances > 1 ? "s" : ""} terminée${nbSeances > 1 ? "s" : ""}`}
           </p>
         </div>
 
@@ -119,7 +142,7 @@ export default function AssiduiteFormations() {
           />
 
           <strong className="mt-4 font-mono text-[42px] font-black text-[#177A4F]">
-            –
+            {tauxGlobal === null ? "–" : conformes}
           </strong>
 
           <p className="mt-1 text-[14px] font-semibold text-[#177A4F]">
@@ -136,7 +159,7 @@ export default function AssiduiteFormations() {
           />
 
           <strong className="mt-4 font-mono text-[42px] font-black text-[#C86820]">
-            –
+            {tauxGlobal === null ? "–" : sousSeuil}
           </strong>
 
           <p className="mt-1 text-[14px] font-semibold text-[#94601A]">
@@ -265,19 +288,34 @@ export default function AssiduiteFormations() {
                     </td>
 
                     <td className="px-5 py-4 font-mono text-[14px]">
-                      –
+                      {equipe.seances}
                     </td>
 
                     {/* PROGRESSION */}
 
                     <td className="min-w-[185px] px-5 py-4 text-[12px] text-[#8993AE]">
-                      Pas encore disponible
+                      {equipe.taux === null ? (
+                        "Aucune séance terminée"
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <div className="h-[8px] flex-1 overflow-hidden rounded-full bg-[#EEF1F7]">
+                            <div className={`h-full rounded-full ${equipe.taux >= seuil ? "bg-[#177A4F]" : "bg-[#C86820]"}`} style={{ width: `${equipe.taux}%` }} />
+                          </div>
+                          <span className="font-mono text-[13px] font-bold text-[#0E1E4A]">{equipe.taux} %</span>
+                        </div>
+                      )}
                     </td>
 
                     {/* STATUT */}
 
-                    <td className="px-5 py-4 text-[12px] text-[#8993AE]">
-                      –
+                    <td className="px-5 py-4 text-[12px] font-bold">
+                      {equipe.taux === null ? (
+                        <span className="text-[#8993AE]">–</span>
+                      ) : equipe.taux >= seuil ? (
+                        <span className="rounded-full bg-[#E6F5EC] px-3 py-1 text-[#177A4F]">Conforme</span>
+                      ) : (
+                        <span className="rounded-full bg-[#FFF0DE] px-3 py-1 text-[#C86820]">Sous {seuil} %</span>
+                      )}
                     </td>
 
                     <td className="px-5 py-4">
@@ -331,8 +369,8 @@ export default function AssiduiteFormations() {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between">
-                  <span className="text-[12px] font-bold text-[#8993AE]">
-                    Présences pas encore disponibles
+                  <span className="text-[12px] font-bold text-[#34476B]">
+                    {equipe.taux === null ? "Aucune séance terminée" : `${equipe.taux} % · ${equipe.seances} séance${equipe.seances > 1 ? "s" : ""}`}
                   </span>
 
                   <Link
@@ -350,11 +388,7 @@ export default function AssiduiteFormations() {
 
         {equipesFiltrees.length === 0 && (
           <p className="mt-5 rounded-xl bg-[#F5F6FA] p-10 text-center text-sm text-[#7783A0]">
-            {filtre !== "Toutes"
-              ? PAS_DISPONIBLE
-              : suivi.chargement
-                ? "Chargement..."
-                : "Aucune équipe ne correspond aux filtres."}
+            {assiduite.chargement ? "Chargement..." : "Aucune équipe ne correspond aux filtres."}
           </p>
         )}
 

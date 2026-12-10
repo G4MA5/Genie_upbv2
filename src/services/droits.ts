@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, jeton } from './api';
+import { viderCache } from './cache';
 
 export interface Droits {
   roles: { role: string; id_categorie: number | null; commission: string | null; peut_modifier: boolean }[];
@@ -21,7 +22,18 @@ export interface Droits {
   badges_reemettre: boolean;
   benevoles_voir_demandes: boolean;
   benevoles_decider: boolean;
+  benevoles_voir: boolean;
+  benevoles_repartir: boolean;
+  scan_postes_voir: boolean;
+  scan_postes_gerer: boolean;
+  formations_voir: boolean;
+  formations_creer: boolean;
+  materiel_voir: boolean;
+  materiel_gerer: boolean;
   equipes_suivre: boolean;
+  affluence_voir: boolean;
+  formations_presences: boolean;
+  presences_voir: boolean;
   /** null = toutes les categories. */
   categories_suivies: number[] | null;
   equipes_modifier: boolean;
@@ -66,6 +78,7 @@ export function chargerMoi(force = false): Promise<Moi> {
 }
 
 export function deconnecter() {
+  viderCache();
   cache = null;
   enCours = null;
   jeton.ecrire(null);
@@ -76,6 +89,13 @@ export function premierePageAutorisee(d: Droits): string | null {
   if (d.personnel_gerer) return '/admin/personnel';
   if (d.equipes_suivre) return '/admin/equipes';
   if (d.badges_voir_benevoles) return '/admin/badges';
+  if (d.benevoles_voir_demandes) return '/admin/candidatures';
+  if (d.benevoles_voir) return '/admin/benevoles';
+  if (d.scan_postes_voir) return '/admin/postes-scan';
+  if (d.materiel_voir) return '/admin/materiel';
+  // Comites en consultation : le tableau de bord (personnes sur le site)
+  if (d.affluence_voir) return '/admin/dashboard';
+  if (d.formations_voir) return '/admin/formations';
   return null;
 }
 

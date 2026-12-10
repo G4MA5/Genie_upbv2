@@ -8,7 +8,7 @@ import {
 } from '../../services/personnel';
 import { Chargement, Erreur, Succes } from '../../components/ui/EtatRequete';
 import EnteteResponsable from '../../components/admin/EnteteResponsable';
-import { useRessource } from '../../services/cache';
+import { invaliderFamille, useRessource } from '../../services/cache';
 import { Confirmation } from '../../components/ui/Confirmation';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -26,17 +26,12 @@ export default function PersonnelAdmin() {
   const { droits, chargement: chargementDroits } = useDroits();
 
   // Liste
-  const [lignes, setLignes] = useState<LignePersonnel[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [role, setRole] = useState('');
   const [recherche, setRecherche] = useState('');
   const [actif, setActif] = useState(true);
-  const [chargement, setChargement] = useState(true);
-  const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
   const [alerte, setAlerte] = useState<string | null>(null);
-  const [refuse, setRefuse] = useState(false);
 
   // Categories (identifiant et titre) fournies par le suivi des equipes
   const suivi = useRessource(droits?.personnel_gerer ? 'suivi' : null, () => suiviApi.equipes());
@@ -68,31 +63,24 @@ export default function PersonnelAdmin() {
   const [aDesigner, setADesigner] = useState<LignePersonnel | null>(null);
   const [designation, setDesignation] = useState(false);
 
-  const charger = useCallback(async () => {
-    setChargement(true);
-    setErreur(null);
-    try {
-      const q = rechercheEnvoyee.trim();
-      const r = await personnelApi.lister({
-        role: role || undefined,
-        q: q.length >= 2 ? q : undefined,
-        actif,
-        page,
-        limite: LIMITE,
-      });
-      setLignes(r.personnel);
-      setTotal(r.total);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 403) setRefuse(true);
-      else setErreur(messageBackend(e));
-    } finally {
-      setChargement(false);
-    }
-  }, [role, rechercheEnvoyee, actif, page]);
-
-  useEffect(() => {
-    if (droits?.personnel_gerer) charger();
-  }, [droits, charger]);
+  // La liste est gardee en memoire par filtre : une page deja vue s'affiche tout de
+  // suite, puis se met a jour en arriere-plan.
+  const q = rechercheEnvoyee.trim();
+  const cleListe = droits?.personnel_gerer ? `personnel:${role}:${q.length >= 2 ? q : ''}:${actif}:${page}` : null;
+  const liste = useRessource(
+    cleListe,
+    () => personnelApi.lister({ role: role || undefined, q: q.length >= 2 ? q : undefined, actif, page, limite: LIMITE }),
+    20_000
+  );
+  const lignes: LignePersonnel[] = liste.donnees?.personnel ?? [];
+  const total = liste.donnees?.total ?? 0;
+  const chargement = liste.chargement;
+  const refuse = liste.erreur instanceof ApiError && liste.erreur.status === 403;
+  const erreur = liste.erreur && !refuse ? messageBackend(liste.erreur) : null;
+  const charger = useCallback(() => {
+    invaliderFamille('personnes');
+    liste.recharger();
+  }, [liste.recharger]);
 
   if (refuse) return <PageReservee />;
   if (chargementDroits || !droits) return <div className="p-6"><Chargement /></div>;
@@ -139,7 +127,6 @@ export default function PersonnelAdmin() {
   };
 
   const changerEtat = async (l: LignePersonnel, activer: boolean) => {
-    setErreur(null);
     setSucces(null);
     setAlerte(null);
     setEtatEnCours(true);
@@ -159,7 +146,6 @@ export default function PersonnelAdmin() {
   };
 
   const changerDroit = async (l: LignePersonnel) => {
-    setErreur(null);
     setSucces(null);
     setAlerte(null);
     setDesignation(true);

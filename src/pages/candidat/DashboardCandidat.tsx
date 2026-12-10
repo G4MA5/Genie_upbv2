@@ -16,6 +16,7 @@ import {
   nomComplet,
   pluriel,
 } from '../../lib/format';
+import { useCandidaturesOuvertes } from '../../services/candidatures';
 
 /**
  * ============================================================================
@@ -34,6 +35,7 @@ interface Action {
 }
 
 export default function DashboardCandidat() {
+  const candidaturesOuvertes = useCandidaturesOuvertes();
   const navigate = useNavigate();
   const { espace, referentiel } = useEspaceCharge();
   const [guestModalOpen, setGuestModalOpen] = useState(false);
@@ -83,8 +85,8 @@ export default function DashboardCandidat() {
     `Créé le ${dateCourte(moi.inscrit_le)}`,
     moi.photo_url ? 'Complété' : 'Ajoutez votre photo',
     equipe ? pluriel(equipe.membres.length, 'membre') : 'À créer ou rejoindre',
-    etat === 'soumise' || etat === 'validee' ? `Envoyée le ${dateCourte(equipe?.soumise_le)}` : equipe ? 'En cours' : 'À venir',
-    etat === 'validee' ? `Validée le ${dateCourte(equipe?.validee_le)}` : etat === 'refusee' ? 'Dossier à corriger' : 'Par les organisateurs',
+    etat === 'soumise' || etat === 'attente' || etat === 'validee' ? `Envoyée le ${dateCourte(equipe?.soumise_le)}` : equipe ? 'En cours' : 'À venir',
+    etat === 'validee' ? `Validée le ${dateCourte(equipe?.validee_le)}` : etat === 'refusee' ? 'Dossier à corriger' : etat === 'attente' ? 'En liste d’attente' : 'Par les organisateurs',
   ];
 
   // Prochaine action selon l'état réel de l'inscription
@@ -115,10 +117,10 @@ export default function DashboardCandidat() {
       bouton: 'Voir mon badge',
       taches: [{ label: 'Votre badge QR vous a été envoyé par e-mail', lien: '/espace/profil' }],
     };
-  } else if (etat === 'soumise') {
+  } else if (etat === 'soumise' || etat === 'attente') {
     action = {
       surtitre: 'Étape 5 · en attente',
-      titre: 'Dossier en cours de validation',
+      titre: etat === 'attente' ? 'Équipe en liste d’attente' : 'Dossier en cours de validation',
       lien: '/espace/statut',
       bouton: 'Suivre le statut',
       taches: [],
@@ -347,7 +349,7 @@ export default function DashboardCandidat() {
           Formations disponibles après la validation de votre équipe.
         </div>
 
-        {!equipe && (
+        {!equipe && candidaturesOuvertes && (
           <div className="shrink-0 rounded-[22px] bg-gradient-to-br from-[#0A1430] via-[#0E1A3D] to-[#14234D] p-4 text-white shadow-[0_12px_30px_rgba(10,20,48,0.18)] border border-white/10 flex flex-col gap-3 mt-1">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF9A3D] to-[#E8621A] text-white shadow-sm">
@@ -357,18 +359,18 @@ export default function DashboardCandidat() {
                 <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider text-[#FF9A3D]">
                   Sans équipe pour concourir ?
                 </span>
-                <h4 className="font-extrabold text-[15px] text-white leading-tight">Participez en tant qu'invité</h4>
+                <h4 className="font-extrabold text-[15px] text-white leading-tight">Devenez bénévole</h4>
                 <p className="text-[12px] text-white/70 mt-1 leading-snug">
-                  Assistez aux cérémonies officielles et découvrez les projets présentés.
+                  Rejoignez l'organisation de l'événement : sécurité, accueil, repas, matériel.
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setGuestModalOpen(true)}
+              onClick={() => navigate('/espace/benevole')}
               className="w-full flex items-center justify-between py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-white font-extrabold text-[13px] transition-all cursor-pointer"
             >
-              <span className="text-[#FF9A3D]">S'inscrire en tant qu'invité</span>
+              <span className="text-[#FF9A3D]">Devenir bénévole</span>
               <span className="w-7 h-7 rounded-[8px] bg-gradient-to-b from-[#FF9A3D] to-[#E8621A] flex items-center justify-center text-white text-[13px] shadow-sm">
                 →
               </span>

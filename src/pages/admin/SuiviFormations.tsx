@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 
 import AssiduiteFormations from "./formations/AssiduiteFormations";
+import PlanningFormations from "./formations/PlanningFormations";
 import { PAS_DISPONIBLE, useProfil } from "../../services/donneesAdmin";
+import { useDroits } from "../../services/droits";
+import FormationsResponsable from "./FormationsResponsable";
 
 // ======================================
 // RUBRIQUES (aucune donnée de formation n'est encore disponible)
@@ -24,21 +27,21 @@ interface Raccourci {
   code: string;
   titre: string;
   description: string;
-  path: string;
+  path: string | null;
 }
 
 const raccourcis: Raccourci[] = [
   {
     code: "R2a",
     titre: "Planning",
-    description: "Pas encore disponible",
-    path: "/admin/formations/planning",
+    description: "Calendrier des séances",
+    path: "/admin/formations?tab=planning",
   },
   {
     code: "R2b",
     titre: "Supports",
     description: "Pas encore disponible",
-    path: "/admin/formations/supports",
+    path: null,
   },
   {
     code: "R2c",
@@ -58,11 +61,15 @@ export default function SuiviFormations() {
   }>();
 
   const [searchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab");
+  const ongletDemande = searchParams.get("tab");
 
   const [recherche, setRecherche] = useState("");
 
   const profil = useProfil();
+  const { droits } = useDroits();
+  // La liste de presence (assiduite) n'est pas ouverte aux comites en consultation
+  const presences = !!droits?.formations_presences;
+  const activeTab = ongletDemande === "presence" && !presences ? null : ongletDemande;
 
   return (
     <div
@@ -202,6 +209,8 @@ export default function SuiviFormations() {
 
       {activeTab === "presence" ? (
         <AssiduiteFormations />
+      ) : activeTab === "planning" ? (
+        <PlanningFormations />
       ) : (
         <main
           className="
@@ -256,11 +265,15 @@ export default function SuiviFormations() {
               Prochaines séances
             </h2>
 
-            <div className="border-t border-[#ECECE7]">
-              <p className="border-b border-[#ECECE7] py-[28px] text-[15px] font-medium text-[#7783A0]">
-                {PAS_DISPONIBLE}
-              </p>
-            </div>
+            {droits?.formations_voir ? (
+              <FormationsResponsable recherche={recherche} />
+            ) : (
+              <div className="border-t border-[#ECECE7]">
+                <p className="border-b border-[#ECECE7] py-[28px] text-[15px] font-medium text-[#7783A0]">
+                  {PAS_DISPONIBLE}
+                </p>
+              </div>
+            )}
           </section>
 
           {/* =============================
@@ -331,10 +344,12 @@ export default function SuiviFormations() {
             sm:gap-[24px]
           "
         >
-          {raccourcis.map((raccourci) => (
-            <Link
+          {raccourcis.filter((r) => presences || r.code !== "R2c").map((raccourci) => {
+            const Conteneur: any = raccourci.path ? Link : "div";
+            return (
+            <Conteneur
               key={raccourci.code}
-              to={raccourci.path}
+              {...(raccourci.path ? { to: raccourci.path } : {})}
               className="
                 group flex flex-col
                 items-start rounded-[16px]
@@ -388,8 +403,9 @@ export default function SuiviFormations() {
               >
                 {raccourci.description}
               </span>
-            </Link>
-          ))}
+            </Conteneur>
+            );
+          })}
         </nav>
       </main>
       )}

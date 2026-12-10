@@ -7,10 +7,13 @@ import { PrototypeNavDrawer } from './components/dev/PrototypeNavDrawer';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { PageLoader } from './components/ui/PageLoader';
 import GardeAdmin from './components/admin/GardeAdmin';
+import AvertissementSession from './components/admin/AvertissementSession';
 
 // LAYOUTS PERSISTANTS (Import direct pour éviter le démontage de la Navbar/Sidebar lors des transitions de page)
 import StructurePublique from './structures/StructurePublique';
 import StructureCandidat from './structures/StructureCandidat';
+import BloqueBenevole from './components/admin/BloqueBenevole';
+import GardeFormateur from './components/admin/GardeFormateur';
 import StructureFormateur from './structures/StructureFormateur';
 import StructureAdmin from './structures/StructureAdmin';
 
@@ -49,7 +52,6 @@ const AnnoncesFormateur = lazy(() => import('./pages/candidat/Formations/Annonce
 // DOMAINE 3 : ESPACE FORMATEUR & JURY
 const DashboardFormateur = lazy(() => import('./pages/formateur/DashboardFormateur'));
 const SeancesPlanning = lazy(() => import('./pages/formateur/SeancesPlanning'));
-const EmargementScan = lazy(() => import('./pages/formateur/EmargementScan'));
 const PublicationSupports = lazy(() => import('./pages/formateur/PublicationSupports'));
 const AnnoncesQuestions = lazy(() => import('./pages/formateur/AnnoncesQuestions'));
 
@@ -63,6 +65,13 @@ const SuiviFormations = lazy(() => import('./pages/admin/SuiviFormations'));
 const ParametresTournoi = lazy(() => import('./pages/admin/ParametresTournoi'));
 const PersonnelAdmin = lazy(() => import('./pages/admin/PersonnelAdmin'));
 const BadgesAdmin = lazy(() => import('./pages/admin/BadgesAdmin'));
+const BenevolesAdmin = lazy(() => import('./pages/admin/BenevolesAdmin'));
+const BenevolesDisposition = lazy(() => import('./pages/admin/BenevolesDisposition'));
+const PostesScan = lazy(() => import('./pages/admin/PostesScan'));
+const MaterielAdmin = lazy(() => import('./pages/admin/MaterielAdmin'));
+const BenevoleApp = lazy(() => import('./pages/benevole/BenevoleApp'));
+const MonBadge = lazy(() => import('./pages/candidat/MonBadge'));
+const GardeBenevole = lazy(() => import('./components/admin/GardeBenevole'));
 const ConnexionPersonnel = lazy(() => import('./pages/publique/Connexion'));
 const MotDePasseProvisoire = lazy(() => import('./pages/publique/MotDePasseProvisoire'));
 
@@ -71,6 +80,7 @@ export default function App() {
     <Router>
       <SeparationDomaines>
       <ScrollToTop />
+      <AvertissementSession />
       <Toaster position="top-right" />
       {/* Menu dev prototype masqué par défaut (activable via ?dev=1 ou ?proto=1 dans l'URL) */}
       <PrototypeNavDrawer />
@@ -100,7 +110,7 @@ export default function App() {
           {/* ========================================================= */}
           {/* 2. ESPACE CANDIDAT & GESTION D'ÉQUIPE                     */}
           {/* ========================================================= */}
-          <Route element={<StructureCandidat />}>
+          <Route element={<BloqueBenevole><StructureCandidat /></BloqueBenevole>}>
             <Route path="/espace" element={<Navigate to="/espace/dashboard" replace />} />
             <Route path="/espace/dashboard" element={<DashboardCandidat />} />
             <Route path="/espace/profil" element={<MonProfil />} />
@@ -122,11 +132,12 @@ export default function App() {
           {/* ========================================================= */}
           {/* 3. ESPACE FORMATEUR & JURY                                */}
           {/* ========================================================= */}
-          <Route element={<StructureFormateur />}>
+          <Route element={<GardeFormateur><StructureFormateur /></GardeFormateur>}>
             <Route path="/formateur" element={<Navigate to="/formateur/dashboard" replace />} />
             <Route path="/formateur/dashboard" element={<DashboardFormateur />} />
             <Route path="/formateur/seances" element={<SeancesPlanning />} />
-            <Route path="/formateur/seances/scan-qr" element={<EmargementScan />} />
+            {/* L'appel se fait dans l'application de scan, avec un poste « présence formation » */}
+            <Route path="/formateur/seances/scan-qr" element={<Navigate to="/scan" replace />} />
             <Route path="/formateur/supports" element={<PublicationSupports />} />
             <Route path="/formateur/annonces" element={<AnnoncesQuestions />} />
           </Route>
@@ -139,16 +150,28 @@ export default function App() {
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/equipes" element={<GardeAdmin droit="equipes_suivre"><ValidationEquipes /></GardeAdmin>} />
             <Route path="/admin/equipes/:id" element={<GardeAdmin droit="equipes_suivre"><FicheEquipeAdmin /></GardeAdmin>} />
-            <Route path="/admin/quotas" element={<GestionQuotas />} />
-            <Route path="/admin/export" element={<ExportDonnees />} />
-            <Route path="/admin/formations" element={<SuiviFormations />} />
+            <Route path="/admin/quotas" element={<GardeAdmin droit="equipes_suivre"><GestionQuotas /></GardeAdmin>} />
+            <Route path="/admin/export" element={<GardeAdmin droit="equipes_suivre"><ExportDonnees /></GardeAdmin>} />
+            <Route path="/admin/formations" element={<GardeAdmin droit="formations_voir"><SuiviFormations /></GardeAdmin>} />
             <Route path="/admin/parametres" element={<ParametresTournoi />} />
             <Route path="/admin/personnel" element={<GardeAdmin droit="personnel_gerer"><PersonnelAdmin /></GardeAdmin>} />
             <Route path="/admin/badges" element={<GardeAdmin droit="badges_voir_benevoles"><BadgesAdmin /></GardeAdmin>} />
+            <Route path="/admin/candidatures" element={<GardeAdmin droit="benevoles_voir_demandes"><BenevolesAdmin /></GardeAdmin>} />
+            <Route path="/admin/benevoles" element={<GardeAdmin droit="benevoles_voir"><BenevolesDisposition /></GardeAdmin>} />
+            <Route path="/admin/postes-scan" element={<GardeAdmin droit="scan_postes_voir"><PostesScan /></GardeAdmin>} />
+            <Route path="/admin/materiel" element={<GardeAdmin droit="materiel_voir"><MaterielAdmin /></GardeAdmin>} />
+            <Route path="/admin/seances" element={<Navigate to="/admin/formations" replace />} />
           </Route>
 
           {/* Connexion du personnel : hors des structures, sans menu d'administration */}
           <Route path="/admin/connexion" element={<Suspense fallback={<PageLoader />}><ConnexionPersonnel /></Suspense>} />
+          {/* Application de scan : installable, sans menu d'administration */}
+          {/* Candidature de bénévole : compte du site (API principale), hors de l'espace participant */}
+          {/* Inscription et connexion des bénévoles : plein écran, sans menu du site */}
+          <Route path="/benevole/inscription" element={<Navigate to="/scan" replace />} />
+          <Route path="/espace/benevole" element={<Navigate to="/scan" replace />} />
+          <Route path="/espace/badge" element={<Suspense fallback={<PageLoader />}><GardeBenevole><MonBadge /></GardeBenevole></Suspense>} />
+          <Route path="/scan" element={<Suspense fallback={<PageLoader />}><BenevoleApp /></Suspense>} />
           <Route path="/admin/mot-de-passe" element={<Suspense fallback={<PageLoader />}><MotDePasseProvisoire /></Suspense>} />
 
           {/* 404 / REDIRECTION */}
