@@ -1,4 +1,4 @@
-"""Organisateurs : validation / refus des équipes et envoi des badges QR.
+"""Organisateurs : validation / refus / liste d'attente des équipes et envoi des badges QR.
 
 Protégé par l'en-tête X-Admin-Key (variable ADMIN_API_KEY). Chaque candidat a UN seul
 QR code (table qrcode, type 'participant'), créé à la validation de sa première équipe.
@@ -72,10 +72,13 @@ def _jetons_actifs(conn, id_equipe: int) -> list[dict[str, Any]]:
 def valider(id_equipe: int) -> dict[str, Any]:
     with transaction() as conn:
         e = eq.verrouiller_equipe(conn, id_equipe)
-        if eq.etat(e) != "soumise":
-            raise eq.erreur(status.HTTP_409_CONFLICT, f"Seule une équipe soumise peut être validée (état : {eq.etat(e)}).")
+        if eq.etat(e) not in {"soumise", "attente"}:
+            raise eq.erreur(status.HTTP_409_CONFLICT, f"Seule une équipe soumise ou en attente peut être validée (état : {eq.etat(e)}).")
         c = eq.concours(conn, e["id_concours"])
-        conn.execute("update public.equipe set statut = true, validee_le = now() where id = %s", (id_equipe,))
+        conn.execute(
+            "update public.equipe set statut = true, validee_le = now(), liste_attente_le = null where id = %s",
+            (id_equipe,),
+        )
         for m in eq.membres_actifs(conn, id_equipe):
             # Un seul QR participant par personne : s'il existe déjà (autre équipe validée),
             # il est réutilisé ; seul le badge (design de la catégorie) change.
@@ -104,10 +107,11 @@ def renvoyer_badges(id_equipe: int) -> dict[str, Any]:
 def refuser(id_equipe: int, body: RefusIn) -> dict[str, Any]:
     with transaction() as conn:
         e = eq.verrouiller_equipe(conn, id_equipe)
-        if eq.etat(e) not in {"soumise", "validee"}:
+        if eq.etat(e) not in {"soumise", "attente", "validee"}:
             raise eq.erreur(status.HTTP_409_CONFLICT, f"Cette équipe n'est pas en attente de décision (état : {eq.etat(e)}).")
         conn.execute(
-            "update public.equipe set statut = false, motif_refus = %s, validee_le = null where id = %s",
+            """update public.equipe set statut = false, motif_refus = %s, validee_le = null, liste_attente_le = null
+               where id = %s""",
             (body.motif.strip(), id_equipe),
         )
         # Si l'équipe avait été validée, le QR de ses membres cesse de fonctionner,
@@ -125,3 +129,17 @@ def refuser(id_equipe: int, body: RefusIn) -> dict[str, Any]:
     for m in membres:
         email.equipe_refusee(m.get("email"), m.get("prenom") or "", e["nom_equipe"], body.motif.strip())
     return {"etat": "refusee"}
+
+
+@router.post("/equipes/{id_equipe}/attente")
+def mettre_en_attente(id_equipe: int) -> dict[str, Any]:
+    """Liste d'attente : le dossier reste soumis (non modifiable) en attendant la décision."""
+    with transaction() as conn:
+        e = eq.verrouiller_equipe(conn, id_equipe)
+        if eq.etat(e) != "soumise":
+            raise eq.erreur(status.HTTP_409_CONFLICT, f"Seule une équipe soumise peut être mise en attente (état : {eq.etat(e)}).")
+        conn.execute("update public.equipe set liste_attente_le = now() where id = %s", (id_equipe,))
+        membres = eq.membres_actifs(conn, id_equipe)
+    for m in membres:
+        email.equipe_en_attente(m.get("email"), m.get("prenom") or "", e["nom_equipe"])
+    return {"etat": "attente"}

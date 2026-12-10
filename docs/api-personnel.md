@@ -163,3 +163,11 @@ Effet actuel : créer, retirer et réactiver du personnel (PCO), décider les b�
 La validation des équipes est encore gérée par le service Python avec sa clé d'administration : ce droit ne s'y
 applique pas tant que ce service ne le contrôle pas.
 
+
+## Durée de la session et renouvellement
+
+Le jeton `token` de `POST /api/connexion` expire au bout de la durée réglée dans Supabase (Authentication, réglages JWT : 1 heure par défaut). La connexion renvoie aussi `refresh_token` et `expires_at` (fin du jeton, en secondes depuis 1970).
+
+`POST /api/connexion/renouveler` avec `{ "refresh_token": "..." }` renvoie `{ "status": "ok", "token", "refresh_token", "expires_at" }`. Le jeton de renouvellement change à chaque appel : garder le nouveau. Réponse 401 `non_connecte` si la session est perdue : renvoyer vers la connexion.
+
+Le front prévient la personne 2 minutes avant la fin (fenêtre « Rester connecté ? »), renouvelle si elle accepte, et la renvoie à la connexion avec un message sinon. Cette route est publique (sans en-tête `Authorization`), limitée à 30 appels par 10 minutes et par adresse.

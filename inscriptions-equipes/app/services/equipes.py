@@ -33,7 +33,9 @@ def etat(equipe: dict[str, Any]) -> str:
         return "validee"
     if equipe.get("statut") is False:
         return "refusee"
-    return "soumise" if equipe.get("soumise_le") else "brouillon"
+    if not equipe.get("soumise_le"):
+        return "brouillon"
+    return "attente" if equipe.get("liste_attente_le") else "soumise"
 
 
 def profil(u: dict[str, Any]) -> Profil:
@@ -94,6 +96,7 @@ def concours_public(c: dict[str, Any] | None) -> dict[str, Any] | None:
         "taille": regle.taille,
         "min_membres": regle.min_membres,
         "max_membres": regle.max_membres,
+        "max_equipes": regle.max_equipes,
         "regles": regle.resume,
     }
 
@@ -133,6 +136,33 @@ def incompatibilite(
     if combinaison_valide([*actuelles, cle]):
         return None
     return message_incompatibilite(actuelles, cle, sujet)
+
+
+def refus_statut(conn: Connection, id_user: int, sujet: str = "Tu") -> str | None:
+    """Message si la personne est invitée ou bénévole (ou candidate bénévole) : elle ne peut pas participer
+    à un concours. Une demande de bénévole refusée ne compte pas."""
+    r = one(
+        conn,
+        """select
+             (coalesce((select u.invite from public."user" u where u.id = %(i)s), false)
+              or exists (select 1 from public.invite where id_user = %(i)s)) as est_invite,
+             (exists (select 1 from public.demande_benevole
+                      where id_user = %(i)s and statut in ('en_attente', 'rencontre_demandee', 'acceptee'))
+              or exists (select 1 from public.role_utilisateur
+                         where id_user = %(i)s and role = 'benevole' and actif)) as est_benevole""",
+        {"i": id_user},
+    )
+    if not r:
+        return None
+    if r["est_benevole"]:
+        qui, statut = ("es", "bénévole") if sujet == "Tu" else ("est", "bénévole")
+    elif r["est_invite"]:
+        qui, statut = ("es", "invité") if sujet == "Tu" else ("est", "invité")
+    else:
+        return None
+    if sujet == "Tu":
+        return f"Tu {qui} inscrit comme {statut} : tu ne peux pas participer à un concours."
+    return f"{sujet} {qui} inscrit comme {statut} : cette personne ne peut pas rejoindre une équipe."
 
 
 def possibles(conn: Connection, id_user: int) -> list[str]:

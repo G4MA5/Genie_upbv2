@@ -10,6 +10,7 @@ from ..config import get_settings
 from ..db import all_rows, one, transaction
 from ..security import Candidat
 from ..services import equipes as eq
+from ..services.assiduite import assiduite_candidat
 from ..services import stockage, synchro_upb, upb_api
 from ..services.fichiers import lire_fichier
 from ..services.normalisation import initiales, matricule_valide, normaliser_matricule
@@ -114,6 +115,13 @@ def espace(moi: Candidat, taches: BackgroundTasks) -> dict[str, Any]:
         "inscriptions_ouvertes": eq.inscriptions_ouvertes(),
         "inscriptions_cloture": get_settings().inscriptions_cloture.isoformat(),
     }
+
+
+@router.get("/espace/assiduite")
+def assiduite(moi: Candidat) -> dict[str, Any]:
+    """Présences aux formations du candidat et de son équipe, séances terminées seulement."""
+    with transaction() as conn:
+        return assiduite_candidat(conn, moi["id"])
 
 
 class ProfilIn(BaseModel):

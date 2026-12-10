@@ -87,6 +87,10 @@ export async function POST(req) {
         user: data.user,
         profile,
         token: data.session?.access_token || null,
+        // Pour renouveler la session sans redemander le mot de passe
+        // (POST /api/connexion/renouveler). expires_at : fin du jeton, en secondes.
+        refresh_token: data.session?.refresh_token || null,
+        expires_at: data.session?.expires_at || null,
         doit_changer_mdp: doitChangerMotDePasse(data.user),
       }),
       { status: 200, headers: corsHeaders(origin) }

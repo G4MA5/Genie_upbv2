@@ -23,7 +23,7 @@ from ..db import one, transaction
 from ..security import creer_jeton, limiter
 from ..services import email as mails
 from ..services import upb_api
-from ..services.equipes import erreur, exiger_inscriptions_ouvertes
+from ..services.equipes import erreur, exiger_inscriptions_ouvertes, refus_statut
 from ..services.normalisation import (
     initiales,
     masquer_email,
@@ -112,6 +112,11 @@ def _dossier(matricule: str) -> dict[str, Any]:
     """Qui se connecte : compte candidat existant, sinon dossier de la base UPB (nouvelle inscription)."""
     with transaction() as conn:
         compte = _compte(conn, matricule)
+        if compte and not compte.get("participant"):
+            # Invité ou bénévole : ne peut pas devenir participant (refus dès cette étape).
+            refus = refus_statut(conn, compte["id"])
+            if refus:
+                raise erreur(status.HTTP_409_CONFLICT, refus)
     if compte and compte.get("participant"):
         return {
             "statut": "existant",
@@ -330,7 +335,11 @@ def _creer_ou_activer(matricule: str, etu: upb_api.EtudiantUPB, valeurs: tuple) 
         ):
             raise erreur(status.HTTP_409_CONFLICT, MSG_EMAIL_PRIS)
         if compte:
-            # Ligne déjà présente (ex. invité) : on la complète et on l'active comme candidat.
+            # Un invité ou un bénévole ne peut pas devenir participant.
+            refus = refus_statut(conn, compte["id"])
+            if refus:
+                raise erreur(status.HTTP_409_CONFLICT, refus)
+            # Ligne déjà présente (sans statut particulier) : on la complète et on l'active comme candidat.
             conn.execute(
                 """update public."user" set nom=%s, prenom=%s, filiere=%s, niveau=%s, email=%s, numero=%s,
                    genre=%s, date_naissance=%s, hebergement=%s, numero_candidat=%s, participant=true,

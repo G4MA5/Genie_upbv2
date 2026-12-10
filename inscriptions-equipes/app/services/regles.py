@@ -32,6 +32,8 @@ class Regle:
     filieres_obligatoires: dict[str, int] = field(default_factory=dict)
     max_meme_filiere: int | None = None
     document_requis: bool = False
+    # Nombre d'équipes retenues dans la catégorie ; None tant qu'il n'est pas décidé
+    max_equipes: int | None = None
     resume: list[str] = field(default_factory=list)
 
     def accepte_filiere(self, filiere: str | None) -> bool:
@@ -67,6 +69,7 @@ REGLES: dict[str, Regle] = {
     ),
     "droit": Regle(
         cle="droit",
+        max_equipes=8,
         min_membres=6,
         max_membres=6,
         minimums_niveau={"L1": 1, "L2": 1, "L3": 1},
