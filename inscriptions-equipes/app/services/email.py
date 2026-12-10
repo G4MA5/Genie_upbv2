@@ -174,3 +174,16 @@ def equipe_refusee(dest_email: str | None, dest_prenom: str, equipe: str, motif:
         dest_email, dest_prenom, f"Dossier de l'équipe {equipe} non validé",
         _gabarit("Dossier à corriger", corps, ("Voir le statut", f"{s.frontend_url}/espace/statut")),
     )
+
+
+def equipe_en_attente(dest_email: str | None, dest_prenom: str, equipe: str) -> None:
+    s = get_settings()
+    corps = (
+        f"<p>Bonjour {escape(dest_prenom)},</p>"
+        f"<p>Le dossier de l'équipe <b>{escape(equipe)}</b> est placé sur <b>liste d'attente</b>.</p>"
+        "<p>Tu n'as rien à faire : les organisateurs t'écriront dès qu'une décision sera prise.</p>"
+    )
+    envoyer(
+        dest_email, dest_prenom, f"Équipe {equipe} : liste d'attente",
+        _gabarit("Liste d'attente", corps, ("Voir le statut", f"{s.frontend_url}/espace/statut")),
+    )

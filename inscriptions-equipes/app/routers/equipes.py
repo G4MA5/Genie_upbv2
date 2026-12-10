@@ -111,6 +111,9 @@ def creer(body: EquipeIn, moi: Candidat) -> dict[str, Any]:
         with transaction() as conn:
             eq.verrouiller_user(conn, moi["id"])
             c = _concours_ou_404(conn, body.id_concours)
+            refus_statut = eq.refus_statut(conn, moi["id"])
+            if refus_statut:
+                raise eq.erreur(status.HTTP_409_CONFLICT, refus_statut)
             refus_cat = eq.incompatibilite(conn, moi["id"], c["cle"])
             if refus_cat:
                 raise eq.erreur(status.HTTP_409_CONFLICT, refus_cat)
@@ -188,6 +191,9 @@ def inviter(id_equipe: int, body: InvitationIn, moi: Candidat) -> dict[str, Any]
         if cible["id"] == moi["id"]:
             raise eq.erreur(status.HTTP_400_BAD_REQUEST, "Tu fais déjà partie de l'équipe.")
         c = eq.concours(conn, e["id_concours"])
+        refus_statut = eq.refus_statut(conn, cible["id"], sujet=cible["prenom"] or "Cet étudiant")
+        if refus_statut:
+            raise eq.erreur(status.HTTP_409_CONFLICT, refus_statut)
         if eq.membre_de(conn, cible["id"], e["id"]):
             raise eq.erreur(status.HTTP_409_CONFLICT, f"{cible['prenom']} fait déjà partie de l'équipe.")
         refus_cat = eq.incompatibilite(conn, cible["id"], c["cle"] if c else None, sujet=cible["prenom"] or "Cet étudiant")
@@ -345,7 +351,7 @@ def soumettre(id_equipe: int, moi: Candidat) -> dict[str, Any]:
             raise eq.erreur(status.HTTP_409_CONFLICT, "L'équipe ne respecte pas encore les règles — " + " ; ".join(manquants))
         conn.execute(
             """update public.equipe set soumise_le = now(), statut = null, motif_refus = null,
-               validee_le = null, validee_par = null where id = %s""",
+               validee_le = null, validee_par = null, liste_attente_le = null where id = %s""",
             (e["id"],),
         )
         return eq.detail(conn, e["id"], moi["id"])

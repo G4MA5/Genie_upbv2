@@ -80,6 +80,9 @@ def accepter(id_invitation: int, moi: Candidat) -> dict[str, Any]:
         if eq.etat(e) not in eq.ETATS_MODIFIABLES:
             raise eq.erreur(status.HTTP_409_CONFLICT, "Cette équipe a déjà été soumise : elle n'accepte plus de membres.")
         c = eq.concours(conn, e["id_concours"])
+        refus_statut = eq.refus_statut(conn, moi["id"])
+        if refus_statut:
+            raise eq.erreur(status.HTTP_409_CONFLICT, refus_statut)
         refus_cat = eq.incompatibilite(conn, moi["id"], c["cle"] if c else None)
         if refus_cat:
             raise eq.erreur(status.HTTP_409_CONFLICT, refus_cat)

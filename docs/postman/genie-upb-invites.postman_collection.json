@@ -1,0 +1,1059 @@
+{
+  "info": {
+    "name": "GENIE UPB - API des invites",
+    "description": "Tests de l'inscription des invites. Importer ce fichier dans Postman (Import), lancer `npm run dev`, puis suivre les dossiers dans l'ordre. Le code de verification s'affiche dans la console du serveur tant que BREVO_API_KEY est vide : le copier dans la variable `code` de la collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "matricule",
+      "value": "TEST0001"
+    },
+    {
+      "key": "email",
+      "value": "etudiant.test@exemple.com"
+    },
+    {
+      "key": "email_externe",
+      "value": "externe.test@exemple.com"
+    },
+    {
+      "key": "email_entreprise",
+      "value": "entreprise.test@exemple.com"
+    },
+    {
+      "key": "code",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "pco_api_key",
+      "value": ""
+    },
+    {
+      "key": "badge_id",
+      "value": ""
+    },
+    {
+      "key": "id_user",
+      "value": ""
+    },
+    {
+      "key": "categorie_id",
+      "value": ""
+    },
+    {
+      "key": "badgesUrl",
+      "value": "{{baseUrl}}"
+    },
+    {
+      "key": "service_key",
+      "value": ""
+    },
+    {
+      "key": "role_id",
+      "value": ""
+    },
+    {
+      "key": "demande_id",
+      "value": ""
+    },
+    {
+      "key": "access_token_candidat",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Fausse API des PCO",
+      "item": [
+        {
+          "name": "Matricule connu (TEST0001)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{pco_api_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matricule\": \"TEST0001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/mock-pco/partenaire/verifier"
+          }
+        },
+        {
+          "name": "Matricule inconnu (attendu : 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{pco_api_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matricule\": \"INCONNU1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/mock-pco/partenaire/verifier"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Etudiant UPB sans compte",
+      "item": [
+        {
+          "name": "1.1 Verifier le matricule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('statut 200', () => pm.response.to.have.status(200));",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('token', json.token);",
+                  "  console.log('Token enregistre dans la variable token');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matricule\": \"{{matricule}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/matricule/verifier"
+          }
+        },
+        {
+          "name": "1.2 Envoyer le code par e-mail",
+          "description": "Le code s'affiche dans la console du serveur (sans cle Brevo). Le copier dans la variable `code`.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/code/envoyer"
+          }
+        },
+        {
+          "name": "1.3 Inscription (etudiant_upb)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_invite\": \"etudiant_upb\",\n  \"token\": \"{{token}}\",\n  \"email\": \"{{email}}\",\n  \"numero\": \"0102030405\",\n  \"code\": \"{{code}}\",\n  \"consentement\": true,\n  \"jours_prevus\": [\"2027-01-28\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Particulier ou entreprise",
+      "item": [
+        {
+          "name": "2.1 Envoyer le code (particulier)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_externe}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/code/envoyer"
+          }
+        },
+        {
+          "name": "2.2 Inscription (particulier)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_invite\": \"particulier\",\n  \"nom\": \"Dupont\",\n  \"prenom\": \"Paul\",\n  \"statut\": \"parent\",\n  \"email\": \"{{email_externe}}\",\n  \"numero\": \"0708091011\",\n  \"code\": \"{{code}}\",\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription"
+          }
+        },
+        {
+          "name": "2.3 Envoyer le code (entreprise)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_entreprise}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/code/envoyer"
+          }
+        },
+        {
+          "name": "2.4 Inscription (entreprise)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_invite\": \"entreprise\",\n  \"nom_entreprise\": \"Societe Test SA\",\n  \"nom\": \"Kone\",\n  \"prenom\": \"Awa\",\n  \"email\": \"{{email_entreprise}}\",\n  \"numero\": \"0102030405\",\n  \"code\": \"{{code}}\",\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Etudiant deja connecte",
+      "item": [
+        {
+          "name": "3.1 Inscription depuis un compte",
+          "description": "Renseigner la variable `access_token` avec le jeton de connexion d'un compte existant (champ `token` renvoye par /api/connexion). Attendu : 403 si ce compte est deja dans une equipe.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consentement\": true,\n  \"jours_prevus\": [\"2027-01-29\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription-compte"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Renvoyer le badge",
+      "item": [
+        {
+          "name": "4.1 Envoyer le code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_externe}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/code/envoyer"
+          }
+        },
+        {
+          "name": "4.2 Renvoyer le badge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_externe}}\",\n  \"code\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/badge/renvoyer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Cas d'erreur (verifications)",
+      "item": [
+        {
+          "name": "Matricule inconnu (attendu : 404 matricule_introuvable)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matricule\": \"INCONNU1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/matricule/verifier"
+          }
+        },
+        {
+          "name": "Code faux (attendu : 400 code_invalide)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_invite\": \"particulier\",\n  \"nom\": \"Test\",\n  \"prenom\": \"Test\",\n  \"statut\": \"parent\",\n  \"email\": \"{{email_externe}}\",\n  \"numero\": \"0708091011\",\n  \"code\": \"000000\",\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription"
+          }
+        },
+        {
+          "name": "Sans consentement (attendu : 400 consentement_requis)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_invite\": \"particulier\",\n  \"nom\": \"Test\",\n  \"prenom\": \"Test\",\n  \"statut\": \"parent\",\n  \"email\": \"{{email_externe}}\",\n  \"numero\": \"0708091011\",\n  \"code\": \"123456\",\n  \"consentement\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription"
+          }
+        },
+        {
+          "name": "Sans connexion (attendu : 401 non_connecte)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/invites/inscription-compte"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Badges (connecte)",
+      "description": "Necessite la variable access_token : jeton de connexion d'un compte (champ token renvoye par /api/connexion). Les droits dependent des roles du compte (table role_utilisateur). L'adresse du service des badges est la variable badgesUrl (= baseUrl en developpement sur un seul serveur). Voir docs/api-badges.md.",
+      "item": [
+        {
+          "name": "6.1 Mon badge (image)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{badgesUrl}}/api/badges/moi",
+            "description": "Tout compte qui a un badge actif."
+          }
+        },
+        {
+          "name": "6.2 Liste de tous les badges (PCO, comite technique)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{badgesUrl}}/api/badges?type=organisateur&actif=true&limite=50",
+            "description": "Parametres : type, actif, q, page, limite. Le resp. Logistique ne voit que les benevoles."
+          }
+        },
+        {
+          "name": "6.4 Image d'un badge",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{badgesUrl}}/api/badges/{{badge_id}}/image"
+          }
+        },
+        {
+          "name": "6.5 Telecharger en ZIP",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{badgesUrl}}/api/badges/telecharger?format=zip",
+            "description": "Parametres : format, par_page, type, actif."
+          }
+        },
+        {
+          "name": "6.6 Telecharger en PDF A4 (6 par page)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{badgesUrl}}/api/badges/telecharger?format=pdf&par_page=6",
+            "description": "par_page : 6 (3 x 2, 62 x 105 mm) ou 12 (4 x 3, 47 x 80 mm)."
+          }
+        },
+        {
+          "name": "6.7 Desactiver un badge (comite technique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"Badge perdu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{badgesUrl}}/api/badges/{{badge_id}}/desactiver"
+          }
+        },
+        {
+          "name": "6.8 Reemettre le badge d'une personne (comite technique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_user\": \"{{id_user}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{badgesUrl}}/api/badges/reemettre"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Service des badges (appels internes entre serveurs)",
+      "description": "Route INTERNE : appelee par l'API principale, jamais par un navigateur. Necessite la variable service_key (= BADGES_SERVICE_KEY des serveurs). Utile pour tester le service des badges seul.",
+      "item": [
+        {
+          "name": "7.1 Attribuer et envoyer un badge (cle de service)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Service-Key",
+                "value": "{{service_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_user\": \"{{id_user}}\",\n  \"type\": \"organisateur\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{badgesUrl}}/api/interne/badges/attribuer",
+            "description": "Cree le badge de la personne (ou reutilise celui qui existe) et l'envoie par e-mail. Mettre renvoyer a true pour renvoyer le badge actif, quel que soit son type."
+          }
+        },
+        {
+          "name": "7.2 Sans cle (attendu : 401 cle_invalide)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_user\": 1,\n  \"type\": \"invite\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{badgesUrl}}/api/interne/badges/attribuer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Personnel (PCO ou comite technique)",
+      "description": "Necessite access_token d'un compte PCO ou comite technique. Chaque creation envoie un VRAI e-mail (badge) a l'adresse indiquee : utiliser des adresses de test. Voir docs/api-personnel.md.",
+      "item": [
+        {
+          "name": "8.1 Creer un responsable de categorie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Kone\",\n  \"prenom\": \"Awa\",\n  \"email\": \"resp.categorie.test@exemple.com\",\n  \"role\": \"resp_categorie\",\n  \"id_categorie\": \"{{categorie_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel",
+            "description": "Compte + role + badge organisateur. id_categorie : identifiant d'une categorie existante."
+          }
+        },
+        {
+          "name": "8.2 Creer un responsable de commission",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Diallo\",\n  \"prenom\": \"Moussa\",\n  \"email\": \"resp.commission.test@exemple.com\",\n  \"role\": \"resp_commission\",\n  \"commission\": \"logistique\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel",
+            "description": "commission : securite, technique, logistique ou communication."
+          }
+        },
+        {
+          "name": "8.3 Creer un PCO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Traore\",\n  \"prenom\": \"Fanta\",\n  \"email\": \"pco.test@exemple.com\",\n  \"role\": \"pco\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel"
+          }
+        },
+        {
+          "name": "8.4 Creer un juge sans compte de connexion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Dupont\",\n  \"prenom\": \"Paul\",\n  \"email\": \"jure.test@exemple.com\",\n  \"role\": \"jure\",\n  \"id_categorie\": \"{{categorie_id}}\",\n  \"avec_compte\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel",
+            "description": "Badge envoye par e-mail, pas de compte ni de lien de mot de passe."
+          }
+        },
+        {
+          "name": "8.5 Creer un formateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Yao\",\n  \"prenom\": \"Marc\",\n  \"email\": \"formateur.test@exemple.com\",\n  \"role\": \"formateur\",\n  \"id_categorie\": \"{{categorie_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel"
+          }
+        },
+        {
+          "name": "8.6 Creer un membre du comite technique (comite technique seulement)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Comite\",\n  \"prenom\": \"Test\",\n  \"email\": \"comite.test@exemple.com\",\n  \"role\": \"super_user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel",
+            "description": "Un PCO obtient 403 acces_refuse."
+          }
+        },
+        {
+          "name": "8.7 Role sans commission (attendu : 400 commission_requise)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Erreur\",\n  \"email\": \"erreur.test@exemple.com\",\n  \"role\": \"resp_commission\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/personnel"
+          }
+        },
+        {
+          "name": "8.8 Liste du personnel",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/personnel?role=jure&limite=50",
+            "description": "Parametres : role, q, actif, page, limite."
+          }
+        },
+        {
+          "name": "8.9 Desactiver un role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/personnel/{{role_id}}/desactiver",
+            "description": "role_id : champ id_role de la liste (8.8). Le badge reste actif : voir badge_actif dans la reponse."
+          }
+        },
+        {
+          "name": "8.10 Reactiver un role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/personnel/{{role_id}}/reactiver"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Benevoles",
+      "description": "Candidat : utiliser access_token_candidat (jeton d'un compte etudiant). Responsable Logistique : utiliser access_token (compte avec le role resp_commission logistique). Chaque decision envoie un VRAI e-mail. Voir docs/api-benevoles.md.",
+      "item": [
+        {
+          "name": "10.0 Envoyer le code a l'adresse du compte (candidat)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token_candidat}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/code/envoyer",
+            "description": "Le code est envoye a l'adresse e-mail du compte. Sans Brevo, il s'affiche dans la console du serveur : le copier dans la variable code."
+          }
+        },
+        {
+          "name": "10.1 Deposer une demande (candidat)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token_candidat}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demande",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code}}\",\n  \"matricule\": \"TEST0001\",\n  \"numero\": \"0102030405\",\n  \"message\": \"Disponible les trois jours\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Il faut d'abord recevoir le code (10.0) et le mettre dans la variable code. Le matricule est verifie aupres de l'API des PCO (le nom n'est pas compare). Refuse pour les invites, participants et membres d'equipe."
+          }
+        },
+        {
+          "name": "10.2 Ma demande (candidat)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token_candidat}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demande"
+          }
+        },
+        {
+          "name": "10.3 Liste des demandes en cours (resp. Logistique, PCO, comite technique)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demandes?statut=en_cours",
+            "description": "statut : en_attente, rencontre_demandee, acceptee, refusee ou toutes. Noter l'id de la demande dans la variable demande_id."
+          }
+        },
+        {
+          "name": "10.4 Demander une rencontre (resp. Logistique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demandes/{{demande_id}}/rencontre",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"details\": \"Demain a 10 h, bureau de la Logistique\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10.5 Accepter (resp. Logistique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demandes/{{demande_id}}/accepter",
+            "description": "Donne le role benevole et envoie le badge. Annule tout si le badge ne peut pas etre cree."
+          }
+        },
+        {
+          "name": "10.6 Refuser (resp. Logistique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demandes/{{demande_id}}/refuser",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"Effectif complet\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10.7 Decision par un non-responsable (attendu : 403 acces_refuse)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token_candidat}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/benevoles/demandes/{{demande_id}}/accepter"
+          }
+        }
+      ]
+    }
+  ]
+}
