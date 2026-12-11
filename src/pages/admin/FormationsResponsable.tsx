@@ -4,7 +4,7 @@ import { messageBackend, useDroits } from '../../services/droits';
 import { invaliderFamille, useRessource } from '../../services/cache';
 import { CorpsSeance, EtatSeance, formationsApi, LIBELLES_ETATS_SEANCE, phraseNotification, Seance } from '../../services/formations';
 import { useCategories } from '../../services/categories';
-import { hhmm } from '../../lib/heures';
+import { hhmm, plageHoraire } from '../../lib/heures';
 import { Chargement, Erreur, Succes } from '../../components/ui/EtatRequete';
 import { PageReservee } from '../../components/admin/GardeAdmin';
 import { Pagination } from '../../components/ui/Pagination';
@@ -135,10 +135,10 @@ export default function FormationsResponsable({ recherche = '' }: { recherche?: 
         corps = {};
         if (f.titre.trim() !== edition.titre) corps.titre = f.titre.trim();
         if (f.date_seance !== edition.date_seance) corps.date_seance = f.date_seance;
-        if (f.heure_debut !== hhmm(edition.heure_debut)) corps.heure_debut = f.heure_debut;
-        if (f.heure_fin !== hhmm(edition.heure_fin)) corps.heure_fin = f.heure_fin;
-        if (f.lieu.trim() !== (edition.lieu ?? '')) corps.lieu = f.lieu.trim();
-        if (f.lien_visio.trim() !== (edition.lien_visio ?? '')) corps.lien_visio = f.lien_visio.trim();
+        if (f.heure_debut !== hhmm(edition.heure_debut)) corps.heure_debut = f.heure_debut || null;
+        if (f.heure_fin !== hhmm(edition.heure_fin)) corps.heure_fin = f.heure_fin || null;
+        if (f.lieu.trim() !== (edition.lieu ?? '')) corps.lieu = f.lieu.trim() || null;
+        if (f.lien_visio.trim() !== (edition.lien_visio ?? '')) corps.lien_visio = f.lien_visio.trim() || null;
         const idFormateur = rechercheIndispo ? (f.id_formateur ? Number(f.id_formateur) : null) : (formateur[0]?.id ?? null);
         if (idFormateur !== edition.id_formateur) corps.id_formateur = idFormateur;
         if (Object.keys(corps).length === 0) {
@@ -284,7 +284,7 @@ export default function FormationsResponsable({ recherche = '' }: { recherche?: 
                   )}
                 </p>
                 <p className="mt-1 text-[14px] font-medium text-[#7783A0]">
-                  {dateFr(s.date_seance)} · {hhmm(s.heure_debut)} – {hhmm(s.heure_fin)}
+                  {dateFr(s.date_seance)} · {plageHoraire(s.heure_debut, s.heure_fin)}
                   {s.lieu ? ` · ${s.lieu}` : ''}
                 </p>
                 <p className="mt-0.5 text-[13px] font-medium text-[#8993AE]">

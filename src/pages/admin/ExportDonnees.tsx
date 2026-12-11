@@ -1,52 +1,50 @@
-
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import {
-  Search,
-  Mail,
-  Menu,
-  Check,
-  ChevronDown,
-  ArrowDownToLine,
-  X,
-} from "lucide-react";
+import { Mail, Menu, Check, ArrowDownToLine, FileText, FileSpreadsheet } from "lucide-react";
 
 import { Erreur } from "../../components/ui/EtatRequete";
-import { messageBackend } from "../../services/droits";
-import { EtatEquipe } from "../../services/suivi";
-import {
-  chefDe,
-  libelleCategorie,
-  PAS_DISPONIBLE,
-  useProfil,
-  useSuivi,
-} from "../../services/donneesAdmin";
+import { messageBackend, useDroits } from "../../services/droits";
+import { messageErreur } from "../../services/api";
+import { ETATS_EQUIPE, EtatEquipe, LIBELLES_ETATS } from "../../services/suivi";
+import { libelleCategorie, useProfil, useSuivi } from "../../services/donneesAdmin";
+import { ContenuExport, FormatExport, telechargerExport } from "../../services/exports";
 
-// ==========================================
-// TYPES
-// ==========================================
-
-type Statut = "Brouillon" | "Soumise" | "Liste d’attente" | "Validée" | "Refusée";
-
-const statutParEtat: Record<EtatEquipe, Statut> = {
-  brouillon: "Brouillon",
-  soumise: "Soumise",
-  attente: "Liste d’attente",
-  validee: "Validée",
-  refusee: "Refusée",
-};
-
-const statutsDisponibles: Statut[] = [
-  "Brouillon",
-  "Soumise",
-  "Liste d’attente",
-  "Validée",
-  "Refusée",
+const CONTENUS: { cle: ContenuExport; titre: string; aide: string }[] = [
+  { cle: "equipes", titre: "Équipes", aide: "Une ligne par équipe" },
+  { cle: "participants", titre: "Participants", aide: "Nom, prénom, filière, niveau, équipe" },
+  { cle: "personnel", titre: "Personnel", aide: "Responsables, bénévoles, formateurs, encadreurs" },
 ];
 
-// ==========================================
-// COMPOSANT PRINCIPAL
-// ==========================================
+const FAMILLES = [
+  ["responsables", "PCO, chefs de catégorie et chefs de comité"],
+  ["benevoles", "Bénévoles"],
+  ["formateurs", "Formateurs"],
+  ["encadreurs", "Encadreurs"],
+  ["jures", "Jurés"],
+  ["partenaires", "Partenaires"],
+  ["tous", "Tout le personnel"],
+];
+
+const FORMATS: { cle: FormatExport; titre: string }[] = [
+  { cle: "pdf", titre: "PDF" },
+  { cle: "docx", titre: "Word" },
+  { cle: "xlsx", titre: "Excel" },
+];
+
+const CHAMP =
+  "h-[56px] w-full rounded-[15px] border border-[#D6D2C8] bg-white px-4 text-[15px] font-semibold text-[#0A1430] outline-none focus:border-[#2F6BF0]";
+
+function Case({ actif, onChange, children }: { actif: boolean; onChange: () => void; children: React.ReactNode }) {
+  return (
+    <label className={`inline-flex min-h-[48px] cursor-pointer items-center gap-[10px] rounded-full border-[1.5px] px-[15px] text-[15px] font-semibold text-[#0A1430] ${actif ? "border-[#0E1E4A]" : "border-[#B5B8C4]"}`}>
+      <input type="checkbox" checked={actif} onChange={onChange} className="peer sr-only" />
+      <span className={`flex h-[23px] w-[23px] shrink-0 items-center justify-center rounded-[6px] border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-[#2F6BF0] ${actif ? "border-[#0E1E4A] bg-[#0E1E4A] text-white" : "border-[#B5B8C4] bg-white text-transparent"}`}>
+        <Check size={16} strokeWidth={3} />
+      </span>
+      <span>{children}</span>
+    </label>
+  );
+}
 
 export default function ExportDonnees() {
   const { openAdminMenu } = useOutletContext<{
@@ -55,143 +53,49 @@ export default function ExportDonnees() {
 
   const suivi = useSuivi();
   const profil = useProfil();
-  const categories = (suivi.donnees?.categories ?? []).map((c) =>
-    libelleCategorie(c.titre)
-  );
+  const { droits } = useDroits();
+  const categories = suivi.donnees?.categories ?? [];
+  const contenus = CONTENUS.filter((c) => c.cle !== "personnel" || droits?.personnel_gerer);
 
-  // Catégorie sélectionnée ("" : toutes)
+  const [contenu, setContenu] = useState<ContenuExport>("participants");
   const [categorie, setCategorie] = useState("");
+  const [etats, setEtats] = useState<EtatEquipe[]>(ETATS_EQUIPE);
+  const [parEquipe, setParEquipe] = useState(true);
+  const [sansEquipe, setSansEquipe] = useState(true);
+  const [famille, setFamille] = useState("responsables");
+  const [enCours, setEnCours] = useState<FormatExport | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
 
-  // Statuts sélectionnés par défaut
-  const [statuts, setStatuts] = useState<Statut[]>([
-    "Soumise",
-    "Validée",
-  ]);
+  const personnel = contenu === "personnel";
+  // Les participants sans équipe ne figurent que dans l'export complet.
+  const proposeSansEquipe =
+    contenu === "participants" && !categorie && etats.length === ETATS_EQUIPE.length && droits?.categories_suivies === null;
 
-  // Recherche de l'en-tête
-  const [recherche, setRecherche] = useState("");
+  const basculer = (e: EtatEquipe) =>
+    setEtats((actuels) => (actuels.includes(e) ? actuels.filter((x) => x !== e) : [...actuels, e]));
 
-  // Message après téléchargement
-  const [notification, setNotification] = useState("");
-
-  // ========================================
-  // SÉLECTION DES STATUTS
-  // ========================================
-
-  function toggleStatut(statut: Statut) {
-    setStatuts((actuels) => {
-      if (actuels.includes(statut)) {
-        return actuels.filter((item) => item !== statut);
-      }
-
-      return [...actuels, statut];
-    });
-  }
-
-  // ========================================
-  // FILTRAGE
-  // ========================================
-
-  const texte = recherche.trim().toLocaleLowerCase("fr");
-  const equipesFiltrees = suivi.equipes
-    .map((e) => {
-      const chef = chefDe(e);
-      return {
-        nom: e.nom,
-        chef: chef ? `${chef.prenom} ${chef.nom}` : "",
-        categorie: libelleCategorie(e.categorie.titre),
-        statut: statutParEtat[e.etat],
-      };
-    })
-    .filter(
-      (equipe) =>
-        (!categorie || equipe.categorie === categorie) &&
-        statuts.includes(equipe.statut) &&
-        `${equipe.nom} ${equipe.chef}`.toLocaleLowerCase("fr").includes(texte)
-    );
-
-  // ========================================
-  // EXPORT CSV COMPATIBLE EXCEL
-  // ========================================
-
-  function exporterTableur() {
-    if (statuts.length === 0) {
-      setNotification(
-        "Sélectionnez au moins un statut à exporter."
+  async function exporter(format: FormatExport) {
+    setMessage(null);
+    setEnCours(format);
+    try {
+      await telechargerExport(
+        personnel
+          ? { contenu, format, famille }
+          : {
+              contenu,
+              format,
+              categorie: categorie ? Number(categorie) : undefined,
+              etats: etats.join(","),
+              par_equipe: parEquipe ? 1 : 0,
+              sans_equipe: proposeSansEquipe && sansEquipe ? 1 : 0,
+            }
       );
-      return;
+      setMessage({ ok: true, texte: "Le fichier a été téléchargé." });
+    } catch (e) {
+      setMessage({ ok: false, texte: messageErreur(e) });
+    } finally {
+      setEnCours(null);
     }
-
-    if (equipesFiltrees.length === 0) {
-      setNotification(
-        "Aucune équipe ne correspond aux filtres."
-      );
-      return;
-    }
-
-    // Protéger le contenu CSV et gérer
-    // les valeurs contenant des séparateurs.
-    const echapperCSV = (valeur: string) => {
-      const securisee = /^[\s]*[=+\-@\t\r]/.test(valeur)
-        ? `'${valeur}`
-        : valeur;
-
-      return `"${securisee.replace(/"/g, '""')}"`;
-    };
-
-    const entetes = [
-      "Nom de l'équipe",
-      "Chef d'équipe",
-      "Catégorie",
-      "Statut",
-    ];
-
-    const lignes = equipesFiltrees.map((equipe) => [
-      equipe.nom,
-      equipe.chef,
-      equipe.categorie,
-      equipe.statut,
-    ]);
-
-    const contenu = [
-      "sep=;",
-      entetes.map(echapperCSV).join(";"),
-      ...lignes.map((ligne) =>
-        ligne.map(echapperCSV).join(";")
-      ),
-    ].join("\r\n");
-
-    // BOM UTF-8 pour les accents dans Excel
-    const fichier = new Blob(
-      ["\uFEFF", contenu],
-      {
-        type: "text/csv;charset=utf-8;",
-      }
-    );
-
-    const url = URL.createObjectURL(fichier);
-
-    const lien = document.createElement("a");
-    lien.href = url;
-
-    const date = new Date()
-      .toISOString()
-      .slice(0, 10);
-
-    lien.download = `genie-upb_${(categorie || "toutes")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")}_${date}.csv`;
-
-    document.body.appendChild(lien);
-    lien.click();
-    lien.remove();
-
-    URL.revokeObjectURL(url);
-
-    setNotification(
-      `Export CSV : ${equipesFiltrees.length} équipe(s).`
-    );
   }
 
   return (
@@ -204,63 +108,15 @@ export default function ExportDonnees() {
         lg:px-[38px] lg:pt-[31px]
       "
     >
-      {/* =====================================
-          BARRE SUPÉRIEURE
-      ===================================== */}
-
       <header className="flex flex-wrap items-center justify-between gap-4">
-
-        {/* RECHERCHE */}
-
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <button
-            type="button"
-            onClick={openAdminMenu}
-            aria-label="Ouvrir la navigation"
-            className="
-              flex h-11 w-11 shrink-0
-              items-center justify-center
-              rounded-xl bg-[#F5F6FA]
-              lg:hidden
-            "
-          >
-            <Menu size={21} />
-          </button>
-
-          <label
-            className="
-              flex h-[57px] w-full max-w-[450px]
-              items-center gap-3
-              rounded-full bg-[#F5F6FA]
-              px-[22px]
-            "
-          >
-            <span className="sr-only">
-              Rechercher une équipe ou un étudiant
-            </span>
-
-            <input
-              type="search"
-              value={recherche}
-              onChange={(event) =>
-                setRecherche(event.target.value)
-              }
-              placeholder="Rechercher une équipe, un étudiant..."
-              className="
-                min-w-0 flex-1
-                bg-transparent text-[15px]
-                font-medium text-[#0E1E4A]
-                outline-none
-                placeholder:text-[#8993AE]
-              "
-            />
-
-            <Search
-              size={17}
-              className="shrink-0 text-[#8993AE]"
-            />
-          </label>
-        </div>
+        <button
+          type="button"
+          onClick={openAdminMenu}
+          aria-label="Ouvrir la navigation"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F5F6FA] lg:invisible"
+        >
+          <Menu size={21} />
+        </button>
 
         {/* MESSAGERIE ET PROFIL */}
 
@@ -311,305 +167,85 @@ export default function ExportDonnees() {
         </div>
       </header>
 
-      {/* =====================================
-          CONTENU PRINCIPAL
-      ===================================== */}
-
-      <main
-        className="
-          mx-auto mt-[58px]
-          w-full max-w-[1550px]
-          lg:mt-[62px]
-        "
-      >
-        {/* TITRE */}
-
-        <h1
-          className="
-            text-[34px] font-black
-            leading-[1.15]
-            tracking-[-0.035em]
-            text-[#0E1E4A]
-            sm:text-[43px]
-            lg:text-[46px]
-          "
-        >
-          Export pour les PCO
+      <main className="mx-auto mt-10 w-full max-w-[900px]">
+        <h1 className="text-[34px] font-black leading-[1.15] tracking-[-0.035em] text-[#0E1E4A] sm:text-[43px]">
+          Exporter les listes
         </h1>
 
-        {/* =====================================
-            GRILLE FORMULAIRE / DERNIER EXPORT
-        ===================================== */}
+        <section className="mt-[27px] flex flex-col gap-[22px]">
+          <fieldset>
+            <legend className="mb-2 text-[15px] font-semibold">Que voulez-vous exporter ?</legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {contenus.map((c) => (
+                <label key={c.cle} className={`cursor-pointer rounded-[18px] border-2 p-4 ${contenu === c.cle ? "border-[#0E1E4A] bg-[#F1F5FC]" : "border-[#E1E6F0]"}`}>
+                  <input type="radio" name="contenu" checked={contenu === c.cle} onChange={() => { setContenu(c.cle); setMessage(null); }} className="peer sr-only" />
+                  <span className="block text-[17px] font-black peer-focus-visible:underline">{c.titre}</span>
+                  <span className="mt-1 block text-[13px] font-medium text-[#6A7189]">{c.aide}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-        <div
-          className="
-            mt-[27px] grid grid-cols-1
-            items-start gap-[20px]
-            lg:grid-cols-[1.3fr_1fr]
-          "
-        >
-          {/* =================================
-              FORMULAIRE EXPORT
-          ================================= */}
-
-          <section
-            className="
-              flex min-w-0 flex-col
-              gap-[18px] rounded-[24px]
-              bg-white p-2
-              sm:p-[26px]
-            "
-          >
-
-            {/* CATÉGORIE */}
-
+          {personnel ? (
             <label className="flex flex-col gap-[7px]">
-              <span
-                className="
-                  text-[15px] font-semibold
-                  text-[#0A1430]
-                "
-              >
-                Catégorie
-              </span>
-
-              <div className="relative">
-                <select
-                  value={categorie}
-                  onChange={(event) =>
-                    setCategorie(
-                      event.target.value
-                    )
-                  }
-                  className="
-                    h-[59px] w-full
-                    appearance-none
-                    rounded-[15px]
-                    border border-[#D6D2C8]
-                    bg-white
-                    px-[17px] pr-12
-                    text-[16px] font-semibold
-                    text-[#0A1430]
-                    outline-none
-                    transition
-                    focus:border-[#2F6BF0]
-                  "
-                >
-                  <option value="">Toutes les catégories</option>
-                  {categories.map((item) => (
-                    <option
-                      key={item}
-                      value={item}
-                    >
-                      {item}
-                    </option>
-                  ))}
-                </select>
-
-                <ChevronDown
-                  size={17}
-                  className="
-                    pointer-events-none
-                    absolute right-[19px] top-1/2
-                    -translate-y-1/2
-                    text-[#6A7189]
-                  "
-                />
-              </div>
+              <span className="text-[15px] font-semibold">Qui ?</span>
+              <select value={famille} onChange={(e) => setFamille(e.target.value)} className={CHAMP}>
+                {FAMILLES.map(([cle, libelle]) => <option key={cle} value={cle}>{libelle}</option>)}
+              </select>
             </label>
+          ) : (
+            <>
+              <label className="flex flex-col gap-[7px]">
+                <span className="text-[15px] font-semibold">Catégorie</span>
+                <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={CHAMP}>
+                  <option value="">Toutes les catégories</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{libelleCategorie(c.titre)}</option>)}
+                </select>
+              </label>
 
-            {/* =================================
-                STATUTS À INCLURE
-            ================================= */}
+              <fieldset>
+                <legend className="mb-2 text-[15px] font-semibold">Statuts des équipes</legend>
+                <div className="flex flex-wrap gap-2">
+                  {ETATS_EQUIPE.map((e) => (
+                    <Case key={e} actif={etats.includes(e)} onChange={() => basculer(e)}>{LIBELLES_ETATS[e]}</Case>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
 
-            <fieldset className="min-w-0">
-              <legend
-                className="
-                  mb-[8px] text-[15px]
-                  font-semibold text-[#0A1430]
-                "
+          {contenu === "participants" && (
+            <div className="flex flex-wrap gap-2">
+              <Case actif={parEquipe} onChange={() => setParEquipe((v) => !v)}>Ranger par équipe</Case>
+              {proposeSansEquipe && (
+                <Case actif={sansEquipe} onChange={() => setSansEquipe((v) => !v)}>Ajouter les participants sans équipe</Case>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {FORMATS.map((f) => (
+              <button
+                key={f.cle}
+                type="button"
+                onClick={() => exporter(f.cle)}
+                disabled={enCours !== null || (!personnel && etats.length === 0)}
+                className="flex min-h-[60px] items-center justify-center gap-2 rounded-full bg-[#0E1E4A] px-4 text-[16px] font-extrabold text-white hover:bg-[#1D3573] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Statuts à inclure
-              </legend>
+                {f.cle === "xlsx" ? <FileSpreadsheet size={19} /> : f.cle === "docx" ? <FileText size={19} /> : <ArrowDownToLine size={19} />}
+                {enCours === f.cle ? "Préparation..." : f.titre}
+              </button>
+            ))}
+          </div>
 
-              <div className="flex flex-wrap gap-[8px]">
-                {statutsDisponibles.map((statut) => {
-                  const actif = statuts.includes(statut);
+          {suivi.erreur ? <Erreur message={messageBackend(suivi.erreur)} onRetry={suivi.recharger} /> : null}
 
-                  return (
-                    <label
-                      key={statut}
-                      className={`
-                        inline-flex min-h-[48px]
-                        cursor-pointer items-center
-                        gap-[10px]
-                        rounded-full border-[1.5px]
-                        px-[15px]
-                        text-[15px] font-semibold
-                        transition-colors
-
-                        ${
-                          actif
-                            ? "border-[#0E1E4A] text-[#0A1430]"
-                            : "border-[#B5B8C4] text-[#0A1430]"
-                        }
-                      `}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={actif}
-                        onChange={() =>
-                          toggleStatut(statut)
-                        }
-                        className="sr-only"
-                      />
-
-                      <span
-                        className={`
-                          flex h-[23px] w-[23px]
-                          shrink-0 items-center
-                          justify-center rounded-[6px]
-                          border-2
-
-                          ${
-                            actif
-                              ? "border-[#0E1E4A] bg-[#0E1E4A] text-white"
-                              : "border-[#B5B8C4] bg-white text-transparent"
-                          }
-                        `}
-                      >
-                        {actif && (
-                          <Check
-                            size={16}
-                            strokeWidth={3}
-                          />
-                        )}
-                      </span>
-
-                      <span>{statut}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {/* =================================
-                BOUTON EXPORT
-            ================================= */}
-
-            <button
-              type="button"
-              onClick={exporterTableur}
-              disabled={statuts.length === 0 || equipesFiltrees.length === 0}
-              className="
-                mt-[2px] flex
-                min-h-[64px] w-full
-                items-center justify-center
-                gap-[8px]
-                rounded-full
-                bg-[#0E1E4A]
-                px-4 text-center
-                text-[16px] font-extrabold
-                text-white
-                transition-colors
-                hover:bg-[#1D3573]
-                disabled:cursor-not-allowed
-                disabled:opacity-50
-                sm:text-[18px]
-              "
-            >
-              <ArrowDownToLine size={20} />
-
-              <span>
-                Exporter en tableur ({equipesFiltrees.length} équipe{equipesFiltrees.length > 1 ? "s" : ""})
-              </span>
-            </button>
-
-            {suivi.erreur ? (
-              <Erreur message={messageBackend(suivi.erreur)} onRetry={suivi.recharger} />
-            ) : null}
-
-            {/* NOTIFICATION */}
-
-            {notification && (
-              <div
-                role="status"
-                className="
-                  flex items-start justify-between
-                  gap-3 rounded-xl
-                  bg-[#F1F5FC]
-                  px-4 py-3 text-[13px]
-                  font-semibold text-[#0E1E4A]
-                "
-              >
-                <p>{notification}</p>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNotification("")
-                  }
-                  aria-label="Fermer le message"
-                  className="shrink-0"
-                >
-                  <X size={17} />
-                </button>
-              </div>
-            )}
-
-          </section>
-
-          {/* =================================
-              CARTE DERNIER EXPORT
-          ================================= */}
-
-          <aside
-            className="
-              flex min-w-0 flex-col
-              gap-[11px]
-              rounded-[28px]
-              bg-[#0E1E4A]
-              p-[26px]
-              text-white
-              sm:p-[28px]
-            "
-          >
-            <span
-              className="
-                font-mono text-[12px]
-                font-bold uppercase
-                tracking-[0.025em]
-                text-[#F2C45A]
-              "
-            >
-              DERNIER EXPORT
-            </span>
-
-            <h2
-              className="
-                text-[25px] font-black
-                leading-[1.2]
-                tracking-[-0.02em]
-                text-white
-                sm:text-[28px]
-              "
-            >
-              Pas encore disponible
-            </h2>
-
-            <p
-              className="
-                break-words
-                text-[15px] font-medium
-                leading-[1.6]
-                text-[#C9D1E8]
-              "
-            >
-              L'historique des exports : {PAS_DISPONIBLE.toLowerCase()}
+          {message && (
+            <p role="status" className={`rounded-xl px-4 py-3 text-[14px] font-semibold ${message.ok ? "bg-[#F1F5FC] text-[#0E1E4A]" : "bg-[#FCE9E7] text-[#B3261E]"}`}>
+              {message.texte}
             </p>
-          </aside>
-
-        </div>
+          )}
+        </section>
       </main>
     </div>
   );

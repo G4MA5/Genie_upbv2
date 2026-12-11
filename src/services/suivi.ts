@@ -87,6 +87,13 @@ export interface ReponseAffluence {
   depuis: string;
   total: Omit<LigneAffluence, 'type' | 'libelle'>;
   par_type: LigneAffluence[];
+  /** Personnes differentes entrees sur toute la competition. */
+  cumul: {
+    depuis: string | null;
+    total: number;
+    par_type: { type: string; libelle: string; personnes: number }[];
+    par_jour: { jour: string; personnes: number }[];
+  };
 }
 
 export const suiviApi = {

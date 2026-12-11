@@ -15,7 +15,8 @@ type Props = {
     | 'benevoles_voir'
     | 'scan_postes_voir'
     | 'materiel_voir'
-    | 'formations_voir';
+    | 'formations_voir'
+    | 'hebergement_voir';
   children: React.ReactNode;
 };
 

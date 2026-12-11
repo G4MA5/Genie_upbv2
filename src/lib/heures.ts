@@ -22,3 +22,7 @@ export function heure(iso?: string | null): string {
 
 /** « 07:00:00 » devient « 07:00 ». */
 export const hhmm = (h?: string | null) => (h ? h.slice(0, 5) : '');
+
+/** « 09:00 – 11:00 » ; les heures d'une séance sont facultatives. */
+export const plageHoraire = (debut?: string | null, fin?: string | null) =>
+  debut && fin ? `${hhmm(debut)} – ${hhmm(fin)}` : debut || fin ? hhmm(debut || fin) : 'Horaire non précisé';

@@ -3,6 +3,7 @@ import { useState, Suspense } from "react";
 import { Outlet } from "react-router-dom";
 
 import SidebarAdmin from "../components/layout/SidebarAdmin";
+import NouveautesAdmin from "../components/admin/NouveautesAdmin";
 import { PageLoader } from "../components/ui/PageLoader";
 
 export default function StructureAdmin() {
@@ -28,6 +29,8 @@ export default function StructureAdmin() {
         lg:p-[18px]
       "
     >
+      <NouveautesAdmin />
+
       {/* CONTENEUR ADMIN */}
       <div
         className="
