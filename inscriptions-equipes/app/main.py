@@ -1,6 +1,7 @@
 """Point d'entrée FastAPI — GÉNIE UPB : inscriptions et équipes."""
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -16,10 +17,26 @@ from .services.stockage import StockageErreur
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
 
 
+async def reprise_des_envois() -> None:
+    """Au démarrage puis toutes les 10 minutes : les badges qui ne sont pas partis."""
+    attente = 30
+    while True:
+        await asyncio.sleep(attente)
+        attente = 600
+        try:
+            await asyncio.to_thread(admin.reprendre_envois)
+        except Exception:
+            logging.getLogger(__name__).exception("Reprise des envois de badges impossible")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     open_pool()
+    tache = asyncio.create_task(reprise_des_envois())
     yield
+    tache.cancel()
+    with suppress(asyncio.CancelledError):
+        await tache
     close_pool()
 
 
