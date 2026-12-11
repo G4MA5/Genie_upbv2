@@ -111,5 +111,5 @@ def generer_badge(
         draw.text((TEXTE_X, 1840), cursus, font=police_cursus, fill=blanc)
 
     sortie = io.BytesIO()
-    img.save(sortie, format="PNG", optimize=True)
+    img.save(sortie, format="PNG")  # optimize=True coûtait plusieurs secondes par badge
     return sortie.getvalue()

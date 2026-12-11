@@ -34,6 +34,7 @@ export const GET = route(async ({ req, params }) => {
   try {
     png = await imageDuBadge({ qr, user });
   } catch (e) {
+    // Pour un participant, l'image vient du service des inscriptions (voir lib/badges/service.js).
     console.error("Badge non générable :", e);
     throw new HttpError(422, "Ce badge ne peut pas être généré.", "badge_non_generable");
   }

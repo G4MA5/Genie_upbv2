@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     "/api/personnel/**": ["./assets/**/*"],
     "/api/benevoles/**": ["./assets/**/*"],
     "/api/dev/badge": ["./assets/**/*"],
+    "/api/exports": ["./assets/logos/*"],
   },
 };
 
