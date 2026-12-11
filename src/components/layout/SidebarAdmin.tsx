@@ -19,6 +19,7 @@ import {
   ScanLine,
   Package,
   Newspaper,
+  BedDouble,
 } from "lucide-react";
 
 import { jeton } from "../../services/api";
@@ -101,9 +102,14 @@ export default function SidebarAdmin({
     ...(droits?.materiel_voir ? [{ label: "Matériel", path: "/admin/materiel", icon: Package }] : []),
   ];
 
-  // « Actualites » : annoncee au comite Communication, pas encore disponible (ligne grisee)
+  // Lignes annoncees mais pas encore ouvertes (grisees) : actualites pour le comite
+  // Communication, hebergement pour les PCO, la securite et le comite technique.
   const voitActualites =
     !!droits?.comite_technique || !!droits?.roles.some((r) => r.commission === "communication");
+  const aVenir = [
+    ...(droits?.hebergement_voir ? [{ label: "Hébergement", icon: BedDouble }] : []),
+    ...(voitActualites ? [{ label: "Actualités", icon: Newspaper }] : []),
+  ];
 
   const pathname =
     location.pathname.replace(/\/+$/, "") || "/";
@@ -314,18 +320,19 @@ export default function SidebarAdmin({
             );
           })}
 
-          {voitActualites && (
+          {aVenir.map(({ label, icon: Icone }) => (
             <span
+              key={label}
               aria-disabled="true"
               title="Bientôt disponible"
               className="flex h-[54px] shrink-0 cursor-not-allowed select-none items-center gap-[15px] rounded-[20px] px-[18px] text-[16px] font-semibold text-[#283657] opacity-40"
             >
               <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl bg-[#E8ECF5] text-[#213765]">
-                <Newspaper size={16} strokeWidth={2.2} />
+                <Icone size={16} strokeWidth={2.2} />
               </span>
-              <span>Actualités</span>
+              <span>{label}</span>
             </span>
-          )}
+          ))}
         </nav>
 
         {jeton.lire() && (

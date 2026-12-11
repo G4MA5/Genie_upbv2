@@ -5,7 +5,7 @@ import { useProfil } from '../../services/donneesAdmin';
 import { messageBackend } from '../../services/droits';
 import { formationsApi, LIBELLES_ETATS_SEANCE, PresenceSeance, SeanceFormateur } from '../../services/formations';
 import { invaliderFamille, useRessource } from '../../services/cache';
-import { hhmm } from '../../lib/heures';
+import { plageHoraire } from '../../lib/heures';
 import { Chargement, Erreur } from '../../components/ui/EtatRequete';
 
 const cleJour = (d: Date) =>
@@ -66,7 +66,7 @@ function CarteSeance({ s, onAppel, onChange }: { s: SeanceFormateur; onAppel: ()
   return (
     <div className="flex flex-col gap-2 rounded-[20px] border-l-[5px] border-[#E8742A] bg-white p-4 shadow-[0_4px_16px_rgba(14,30,74,.04)] md:p-6">
       <span className="font-mono text-[13px] font-semibold text-[#6A7189]">
-        {dateLongue(s.date_seance).toLocaleUpperCase('fr')} · {hhmm(s.heure_debut)} – {hhmm(s.heure_fin)}
+        {dateLongue(s.date_seance).toLocaleUpperCase('fr')} · {plageHoraire(s.heure_debut, s.heure_fin)}
       </span>
       <span className="text-[18px] font-extrabold text-[#0E1E4A] md:text-[20px]">
         {s.titre}
@@ -117,9 +117,9 @@ function CarteSeance({ s, onAppel, onChange }: { s: SeanceFormateur; onAppel: ()
           {presences?.length === 0 && <p className="text-[13px] text-[#6A7189]">Aucune présence enregistrée.</p>}
           {presences?.map((p) => (
             <p key={p.id} className="py-1 text-[14px] font-semibold text-[#0E1E4A]">
-              {`${p.personne.prenom ?? ''} ${p.personne.nom ?? ''}`.trim()}
+              {p.personne ? `${p.personne.prenom ?? ''} ${p.personne.nom ?? ''}`.trim() : 'Badge non reconnu'}
               <span className="ml-2 font-mono text-[12px] font-medium text-[#8A8FA3]">
-                {p.personne.matricule ?? ''}
+                {p.personne?.matricule ?? ''}
               </span>
             </p>
           ))}

@@ -32,6 +32,7 @@ export interface Droits {
   materiel_gerer: boolean;
   equipes_suivre: boolean;
   affluence_voir: boolean;
+  hebergement_voir: boolean;
   formations_presences: boolean;
   presences_voir: boolean;
   /** null = toutes les categories. */

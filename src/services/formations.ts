@@ -24,8 +24,8 @@ export interface Seance {
   id_formateur: number | null;
   titre: string;
   date_seance: string;
-  heure_debut: string;
-  heure_fin: string;
+  heure_debut: string | null;
+  heure_fin: string | null;
   lieu: string | null;
   lien_visio: string | null;
   /** Titre de la categorie (la liste du serveur renvoie le texte). */
@@ -43,8 +43,8 @@ export interface SeanceFormateur {
   id_formateur: number | null;
   titre: string;
   date_seance: string;
-  heure_debut: string;
-  heure_fin: string;
+  heure_debut: string | null;
+  heure_fin: string | null;
   lieu: string | null;
   lien_visio: string | null;
   categorie: string | null;
@@ -54,7 +54,8 @@ export interface SeanceFormateur {
 export interface PresenceSeance {
   id: number;
   date_heure: string;
-  personne: { id: number; nom?: string; prenom?: string; matricule?: string };
+  /** null : le badge scanné n'est plus rattaché à une personne. */
+  personne: { id: number; nom?: string; prenom?: string; matricule?: string } | null;
 }
 
 export interface Notification {
@@ -67,10 +68,10 @@ export interface CorpsSeance {
   id_categorie?: number;
   titre?: string;
   date_seance?: string;
-  heure_debut?: string;
-  heure_fin?: string;
-  lieu?: string;
-  lien_visio?: string;
+  heure_debut?: string | null;
+  heure_fin?: string | null;
+  lieu?: string | null;
+  lien_visio?: string | null;
   id_formateur?: number | null;
   notifier?: boolean;
 }

@@ -7,7 +7,7 @@ import { formationsApi, Seance } from "../../../services/formations";
 import { useCategories } from "../../../services/categories";
 import { libelleCategorie } from "../../../services/donneesAdmin";
 import { useRessource } from "../../../services/cache";
-import { hhmm } from "../../../lib/heures";
+import { hhmm, plageHoraire } from "../../../lib/heures";
 import { Chargement, Erreur } from "../../../components/ui/EtatRequete";
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -50,7 +50,7 @@ export default function PlanningFormations() {
     for (const s of liste.donnees?.formations ?? []) {
       m.set(s.date_seance, [...(m.get(s.date_seance) ?? []), s]);
     }
-    for (const v of m.values()) v.sort((a, b) => a.heure_debut.localeCompare(b.heure_debut));
+    for (const v of m.values()) v.sort((a, b) => (a.heure_debut ?? '99').localeCompare(b.heure_debut ?? '99'));
     return m;
   }, [liste.donnees]);
 
@@ -183,7 +183,7 @@ export default function PlanningFormations() {
                     <span className={`w-1.5 shrink-0 self-stretch rounded-full ${c.point}`} />
                     <span className="min-w-0">
                       <span className="block font-mono text-[13px] font-bold text-[#2E67FF]">
-                        {hhmm(x.heure_debut)} – {hhmm(x.heure_fin)}
+                        {plageHoraire(x.heure_debut, x.heure_fin)}
                       </span>
                       <span className="mt-1 block text-[17px] font-black tracking-[-0.01em]">{x.titre}</span>
                       <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${c.fond} ${c.texte}`}>
@@ -210,7 +210,7 @@ export default function PlanningFormations() {
                   </div>
                   <div>
                     <dt className="text-[12px] font-bold uppercase text-[#A9B8E0]">Horaire</dt>
-                    <dd className="font-semibold">{hhmm(detail.heure_debut)} – {hhmm(detail.heure_fin)}</dd>
+                    <dd className="font-semibold">{plageHoraire(detail.heure_debut, detail.heure_fin)}</dd>
                   </div>
                   <div>
                     <dt className="text-[12px] font-bold uppercase text-[#A9B8E0]">Lieu</dt>

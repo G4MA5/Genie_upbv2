@@ -52,7 +52,7 @@ export function useDecisionEquipe(recharger: () => void) {
     setEnCours(true);
     try {
       const r = await suiviApi.decider(equipe.id, action, motif);
-      const badges = r.badges !== undefined ? ` ${r.emails_envoyes ?? 0} badge(s) envoyé(s) sur ${r.badges}.` : '';
+      const badges = r.badges !== undefined ? ` Les badges (${r.badges}) partent par e-mail dans les prochaines minutes.` : '';
       return { ok: true, message: `Équipe ${equipe.nom} ${MESSAGE_DECISION[action]}.${badges}` };
     } catch (e) {
       return { ok: false, message: messageBackend(e as Error) };

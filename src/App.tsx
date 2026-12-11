@@ -69,6 +69,7 @@ const BenevolesAdmin = lazy(() => import('./pages/admin/BenevolesAdmin'));
 const BenevolesDisposition = lazy(() => import('./pages/admin/BenevolesDisposition'));
 const PostesScan = lazy(() => import('./pages/admin/PostesScan'));
 const MaterielAdmin = lazy(() => import('./pages/admin/MaterielAdmin'));
+const HebergementAdmin = lazy(() => import('./pages/admin/HebergementAdmin'));
 const BenevoleApp = lazy(() => import('./pages/benevole/BenevoleApp'));
 const MonBadge = lazy(() => import('./pages/candidat/MonBadge'));
 const GardeBenevole = lazy(() => import('./components/admin/GardeBenevole'));
@@ -160,6 +161,7 @@ export default function App() {
             <Route path="/admin/benevoles" element={<GardeAdmin droit="benevoles_voir"><BenevolesDisposition /></GardeAdmin>} />
             <Route path="/admin/postes-scan" element={<GardeAdmin droit="scan_postes_voir"><PostesScan /></GardeAdmin>} />
             <Route path="/admin/materiel" element={<GardeAdmin droit="materiel_voir"><MaterielAdmin /></GardeAdmin>} />
+            <Route path="/admin/hebergement" element={<GardeAdmin droit="hebergement_voir"><HebergementAdmin /></GardeAdmin>} />
             <Route path="/admin/seances" element={<Navigate to="/admin/formations" replace />} />
           </Route>
 

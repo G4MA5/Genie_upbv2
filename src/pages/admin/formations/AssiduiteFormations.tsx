@@ -51,8 +51,8 @@ export default function AssiduiteFormations() {
   // Présences réelles : badges scannés au poste de présence, séances terminées seulement.
   const toutes = (assiduite.donnees?.equipes ?? []).map((e, index) => ({
     id: e.id,
-    nom: e.nom,
-    initiales: initiales(e.nom),
+    nom: e.nom || 'Équipe sans nom',
+    initiales: initiales(e.nom || 'Équipe'),
     membres: e.nombre_membres,
     seances: e.nombre_seances,
     taux: e.taux,
