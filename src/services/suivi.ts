@@ -55,6 +55,8 @@ export interface EquipeSuivie {
   cree_le: string | null;
   soumise_le: string | null;
   validee_le: string | null;
+  /** Personne qui a validé l'équipe (null si inconnue). */
+  validee_par: { id: number; nom: string | null; prenom: string | null } | null;
   motif_refus: string | null;
   nombre_membres: number;
   min_membres: number | null;
@@ -105,6 +107,10 @@ export const suiviApi = {
     }),
   /** Attendus (badges actifs) face aux entrees et sorties scannees aujourd'hui. */
   affluence: () => api<ReponseAffluence>('/api/suivi/affluence'),
+  /** Documents de projet déposés par une équipe (catégorie Innovation). */
+  documents: (id: number) =>
+    api<{ documents: { id: number; nom: string; taille: number | null; date: string | null }[] }>(`/api/suivi/equipes/${id}/documents`),
+  lienDocument: (id: number, idDocument: number) => api<{ url: string }>(`/api/suivi/equipes/${id}/documents/${idDocument}`),
   equipes: (q: { categorie?: number; etat?: EtatEquipe; q?: string } = {}) =>
     api<ReponseSuivi>('/api/suivi/equipes', { query: q }),
 };

@@ -17,11 +17,11 @@ import { Erreur } from "../../components/ui/EtatRequete";
 import { messageBackend } from "../../services/droits";
 import { DecisionEquipe, EtatEquipe } from "../../services/suivi";
 import { ModaleDecision } from "../../components/admin/ModaleDecision";
+import DocumentsEquipe from "../../components/admin/DocumentsEquipe";
 import {
   initiales,
   libelleCategorie,
   dateLongue,
-  PAS_DISPONIBLE,
   useAlerteQuota,
   useDecisionEquipe,
   useProfil,
@@ -134,6 +134,7 @@ export default function FicheEquipeAdmin() {
     conforme: condition.ok,
   }));
 
+  const nomValidateur = equipe.validee_par ? `${equipe.validee_par.prenom ?? ""} ${equipe.validee_par.nom ?? ""}`.trim() : "";
   const dateAffichee = equipe.soumise_le
     ? `SOUMISE LE ${dateLongue(equipe.soumise_le).toUpperCase()}`
     : equipe.cree_le
@@ -233,6 +234,12 @@ export default function FicheEquipeAdmin() {
           <p className="text-[15px] font-semibold uppercase tracking-[0.01em] text-[#D95613]">
             {libelleCategorie(equipe.categorie.titre)} · {dateAffichee}
           </p>
+          {equipe.etat === "validee" && (
+            <p className="mt-1 text-[14px] font-semibold text-[#177A4F]">
+              Validée{nomValidateur ? ` par ${nomValidateur}` : ""}
+              {equipe.validee_le ? ` le ${dateLongue(equipe.validee_le)}` : ""}
+            </p>
+          )}
 
           <div className="mt-[6px] flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-[37px] font-black leading-[1.15] tracking-[-0.035em] text-[#0E1E4A] sm:text-[50px]">
@@ -273,7 +280,11 @@ export default function FicheEquipeAdmin() {
             </div>
 
             <div className="mt-5 rounded-2xl border border-[#E6EDF8] bg-white p-4 text-[14px] font-medium text-[#7180A0] shadow-sm sm:p-5">
-              {PAS_DISPONIBLE}
+              {libelleCategorie(equipe.categorie.titre) === "Innovation" ? (
+                <DocumentsEquipe key={equipe.id} idEquipe={equipe.id} />
+              ) : (
+                "Cette catégorie ne demande pas de document."
+              )}
             </div>
 
             {statut === "Refusée" && (
