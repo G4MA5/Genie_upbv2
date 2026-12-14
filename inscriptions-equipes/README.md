@@ -74,7 +74,7 @@ Toutes les commandes se lancent depuis `backend/inscriptions-equipes/`.
 - **Équipes** (`app/services/regles.py`, facile à modifier) :
   - Innovation : 1 à 6 membres, **toutes les filières**, document de présentation obligatoire avant soumission.
   - Droit : **filière SJAP uniquement** ; exactement 6, au moins 2 filles, au moins un L1, un L2 et un L3.
-  - Économie : **toutes les filières** ; 4 à 6, au plus 3 L1 / 2 L2 / 2 L3, au moins 2 L1 et 2 L2
+  - Économie : **toutes les filières** ; 4 à 6, au plus 3 L1 / 2 L3 (L2 sans maximum), au moins 2 L1 et 2 L2
     (aucun L3 obligatoire : une équipe peut en compter 0).
   - Technologie : **toutes les filières sauf SJAP, SEA et SEG** ; 6 à 7, au moins 2 filles, au plus 2 L3,
     au moins un 3EA, un ASSRI et un MIAGE, au plus 4 étudiants d'une même filière ; le chef est le capitaine.

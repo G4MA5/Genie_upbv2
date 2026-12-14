@@ -87,10 +87,10 @@ REGLES: dict[str, Regle] = {
         max_membres=6,
         niveaux_autorises=frozenset({"L1", "L2", "L3"}),
         # Aucun L3 obligatoire : une équipe peut en compter 0, 1 ou 2
-        plafonds_niveau={"L1": 3, "L2": 2, "L3": 2},
+        plafonds_niveau={"L1": 3, "L3": 2},  # pas de maximum de L2
         minimums_niveau={"L1": 2, "L2": 2},
         resume=[
-            "4 à 6 membres : au plus 3 L1, 2 L2 et 2 L3 ; au moins 2 L1 et 2 L2 (aucun L3 obligatoire).",
+            "4 à 6 membres : au moins 2 L1 et 2 L2, au plus 3 L1 et 2 L3 ; pas de maximum de L2 (aucun L3 obligatoire).",
             "Ouverte à toutes les filières.",
         ],
     ),
