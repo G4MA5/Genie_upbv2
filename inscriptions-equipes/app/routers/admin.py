@@ -9,9 +9,9 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Response, status
 from pydantic import BaseModel, Field
 
 from ..config import get_settings
@@ -127,8 +127,17 @@ def _jetons_actifs(conn, id_equipe: int, non_envoyes: bool = False) -> list[dict
     )
 
 
+def _noter_validateur(conn: Any, id_equipe: int, acteur: int | None) -> None:
+    """Enregistre qui a validé l'équipe (null = personne). Sans effet sur la décision si la colonne manque."""
+    try:
+        with conn.transaction():
+            conn.execute("update public.equipe set validee_par = %s where id = %s", (acteur, id_equipe))
+    except Exception:
+        log.warning("validee_par non enregistré pour l'équipe %s (colonne absente ?)", id_equipe)
+
+
 @router.post("/equipes/{id_equipe}/valider")
-def valider(id_equipe: int, apres: BackgroundTasks) -> dict[str, Any]:
+def valider(id_equipe: int, apres: BackgroundTasks, x_acteur: Annotated[int | None, Header()] = None) -> dict[str, Any]:
     with transaction() as conn:
         e = eq.verrouiller_equipe(conn, id_equipe)
         if eq.etat(e) not in {"soumise", "attente"}:
@@ -138,6 +147,7 @@ def valider(id_equipe: int, apres: BackgroundTasks) -> dict[str, Any]:
             "update public.equipe set statut = true, validee_le = now(), liste_attente_le = null where id = %s",
             (id_equipe,),
         )
+        _noter_validateur(conn, id_equipe, x_acteur)
         # Un seul QR participant par personne : s'il existe déjà (autre équipe validée),
         # il est réutilisé ; seul le badge (design de la catégorie) change.
         ids = [m["id"] for m in eq.membres_actifs(conn, id_equipe)]
@@ -183,6 +193,7 @@ def refuser(id_equipe: int, body: RefusIn, apres: BackgroundTasks) -> dict[str, 
                where id = %s""",
             (body.motif.strip(), id_equipe),
         )
+        _noter_validateur(conn, id_equipe, None)
         # Si l'équipe avait été validée, le QR de ses membres cesse de fonctionner,
         # sauf pour ceux qui ont encore une autre équipe validée (même QR, autre badge).
         conn.execute(
